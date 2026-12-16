@@ -1,0 +1,55 @@
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using System.Security.Cryptography;
+using System.Text;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Logging.ClearProviders().AddJsonConsole();
+builder.Services.AddProblemDetails();
+builder.Services.AddOpenApi();
+var token = builder.Configuration["ADMIN_TOKEN"];
+if (string.IsNullOrWhiteSpace(token) || token.Length < 24)
+    throw new InvalidOperationException("Configure ADMIN_TOKEN com 24 caracteres ou mais.");
+
+var connection = new NpgsqlConnectionStringBuilder {
+    Host = "db", Database = "radar", Username = "postgres",
+    Password = builder.Configuration["POSTGRES_PASSWORD"], Timeout = 4
+};
+builder.Services.AddDbContext<RadarDb>(options => options.UseNpgsql(connection.ConnectionString));
+builder.Services.AddHttpClient("worker", client => {
+    client.BaseAddress = new Uri("http://worker:8000");
+    client.Timeout = TimeSpan.FromSeconds(6);
+});
+var app = builder.Build();
+app.UseExceptionHandler();
+app.UseDefaultFiles();
+app.UseStaticFiles();
+app.Use(async (context, next) => {
+    if (!Access.Accepts(context.Request.Headers.Authorization.ToString(), token)) {
+        context.Response.StatusCode = 401;
+        return;
+    }
+    await next();
+});
+app.MapOpenApi();
+app.MapGet("/api/v1/status", async (RadarDb db, IHttpClientFactory clients, CancellationToken ct) => {
+    var database = db.Database.CanConnectAsync(ct);
+    bool worker;
+    try {
+        using var result = await clients.CreateClient("worker").GetAsync("/v1/health", ct);
+        worker = result.IsSuccessStatusCode;
+    }
+    catch (HttpRequestException) { worker = false; }
+    catch (OperationCanceledException) when (!ct.IsCancellationRequested) { worker = false; }
+    return new { database = await database, worker };
+});
+app.Run();
+
+public sealed class RadarDb(DbContextOptions<RadarDb> options) : DbContext(options);
+
+public static class Access
+{
+    public static bool Accepts(string header, string token) =>
+        CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(header),
+            Encoding.UTF8.GetBytes("Bearer " + token));
+}

@@ -1,0 +1,34 @@
+name: MVP
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ADMIN_TOKEN: local-integration-test-only
+      POSTGRES_PASSWORD: ephemeral-ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: dotnet test tests -c Release
+      - run: npm ci && npm run build && npm test -- --watch=false
+        working-directory: frontend
+      - run: python3 -m unittest discover -s worker
+      - run: docker compose up -d --build
+      - name: Smoke test
+        run: |
+          curl -fsS --retry 10 --retry-connrefused http://127.0.0.1:5080/ | grep app-root
+          curl -fsS -H "Authorization: Bearer $ADMIN_TOKEN" http://127.0.0.1:5080/api/v1/status | jq -e '.database and .worker'
+      - if: always()
+        run: docker compose down
