@@ -1,3 +1,4 @@
+import {Review} from './review';
 import {Component, input, signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {DatePipe} from '@angular/common';
@@ -14,7 +15,7 @@ interface Article {
 
 @Component({
   selector: 'app-news',
-  imports: [FormsModule, DatePipe],
+  imports: [FormsModule, DatePipe, Review],
   template: `
     <h2>Notícias</h2>
     <form (ngSubmit)="load('url')">
@@ -43,6 +44,7 @@ interface Article {
           {{classifying() === article.id ? 'Analisando…' : 'Classificar com IA local'}}
         </button></p>
         <p role="status">{{categories()[article.id]}}</p>
+        <app-review [articleId]="article.id" [key]="key()" />
       </details>
     }
   `,

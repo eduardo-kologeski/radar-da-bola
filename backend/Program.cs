@@ -53,6 +53,8 @@ app.MapGet("/api/v1/status", async (RadarDb db, IHttpClientFactory clients, Canc
 });
 app.MapSources();
 app.MapArticles();
+app.MapPost("/api/v1/articles/{id:long}/reviews", ScoreReview.Record);
+app.MapGet("/api/v1/articles/{id:long}/reviews", ScoreReview.History);
 app.MapGet("/api/v1/articles/{id:long}/score-review", ScoreReview.Review);
 app.MapGet("/api/v1/football/serie-a/{year:int}", Football.Snapshot);
 app.MapPost("/api/v1/articles/{id:long}/classify", Editorial.Classify);
@@ -66,10 +68,16 @@ app.Run();
 
 public sealed class RadarDb(DbContextOptions<RadarDb> options) : DbContext(options)
 {
+    public DbSet<ReviewRun> Reviews => Set<ReviewRun>();
     public DbSet<Article> Articles => Set<Article>();
     public DbSet<NewsSource> Sources => Set<NewsSource>();
     protected override void OnModelCreating(ModelBuilder builder)
     {
+        var reviews = builder.Entity<ReviewRun>();
+        reviews.HasIndex(r => new { r.ArticleId, r.Id });
+        reviews.HasOne<Article>().WithMany().HasForeignKey(r => r.ArticleId).OnDelete(DeleteBehavior.Restrict);
+        reviews.Property(r => r.Report).HasColumnType("jsonb");
+        builder.Entity<Article>().HasIndex(a=>a.Published);
         var articles = builder.Entity<Article>();
         articles.HasIndex(a => a.Url).IsUnique();
         articles.HasOne<NewsSource>().WithMany().HasForeignKey(a => a.SourceId).OnDelete(DeleteBehavior.Restrict);

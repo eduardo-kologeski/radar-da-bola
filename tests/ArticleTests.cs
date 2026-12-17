@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using System.Net;
 using System.Text;
 
+[Collection("PostgreSQL")]
 public class ArticleTests
 {
     [Fact]
