@@ -27,7 +27,7 @@ class Status(BaseHTTPRequestHandler):
             return self.send_error(404)
         try:
             for tool in ("ffmpeg", "ffprobe"):
-                subprocess.run([tool, "-version"], check=True, timeout=3,
+                subprocess.run([tool, "-version"], check=True, timeout=7,
                                stdout=subprocess.DEVNULL)
         except (OSError, subprocess.SubprocessError):
             return self.send_error(503)

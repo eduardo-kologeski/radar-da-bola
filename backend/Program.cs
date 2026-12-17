@@ -18,7 +18,7 @@ var connection = new NpgsqlConnectionStringBuilder {
 builder.Services.AddDbContext<RadarDb>(options => options.UseNpgsql(connection.ConnectionString));
 builder.Services.AddHttpClient("worker", client => {
     client.BaseAddress = new Uri("http://worker:8000");
-    client.Timeout = TimeSpan.FromSeconds(6);
+    client.Timeout = TimeSpan.FromSeconds(16);
 });
 builder.Services.AddHttpClient("feeds", client => {
     client.Timeout = TimeSpan.FromSeconds(12);
@@ -26,6 +26,8 @@ builder.Services.AddHttpClient("feeds", client => {
     client.DefaultRequestHeaders.UserAgent.ParseAdd("RadarDaBola/1.0");
 }).ConfigurePrimaryHttpMessageHandler(FeedPreview.Handler);
 builder.Services.AddEditorial();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<IFootballData,OpenFootball>();
 var app = builder.Build();
 app.UseExceptionHandler();
 app.UseDefaultFiles();
@@ -51,6 +53,7 @@ app.MapGet("/api/v1/status", async (RadarDb db, IHttpClientFactory clients, Canc
 });
 app.MapSources();
 app.MapArticles();
+app.MapGet("/api/v1/football/serie-a/{year:int}", Football.Snapshot);
 app.MapPost("/api/v1/articles/{id:long}/classify", Editorial.Classify);
 app.MapPost("/api/v1/sources/{id:int}/preview", FeedPreview.Preview);
 await using (var scope = app.Services.CreateAsyncScope())

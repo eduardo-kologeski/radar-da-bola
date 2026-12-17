@@ -1,3 +1,4 @@
+import {Standings} from './standings';
 import {News} from './news';
 import {Component, input, signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
@@ -7,9 +8,10 @@ const blank = (): Source => ({name: '', url: '', enabled: false});
 
 @Component({
   selector: 'app-sources',
-  imports: [FormsModule, News],
+  imports: [FormsModule, News, Standings],
   template: `
     <app-news [key]="key()" [sources]="items()" />
+    <app-standings [key]="key()" />
     <h2>Fontes esportivas</h2>
     <form (ngSubmit)="save(draft)">
       <label>Nome<input required maxlength="100" name="name" [(ngModel)]="draft.name"></label>
