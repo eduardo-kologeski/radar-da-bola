@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Xml;
 using System.Xml.Linq;
 
-public record FeedArticle(string Title, string Url, DateTimeOffset? Published);
+public record FeedArticle(string Title, string Url, DateTimeOffset? Published, string? Content = null);
 
 public static class FeedReader
 {
@@ -31,12 +31,12 @@ public static class FeedReader
             if (string.IsNullOrWhiteSpace(title) || title.Length > 500 ||
                 string.IsNullOrWhiteSpace(link) || !Uri.TryCreate(source, link.Trim(), out var uri) ||
                 uri.IdnHost != source.IdnHost) continue;
-            var address = new SourceInput("feed", uri.AbsoluteUri, false).Normalize();
+            var address = Articles.Normalize(uri.AbsoluteUri);
             if (address is null) continue;
             var date = (string?)entry.Element(isAtom ? atom + "published" : "pubDate");
             var parsed = DateTimeOffset.TryParse(date, CultureInfo.InvariantCulture,
                 DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var published);
-            result.TryAdd(address.Url, new FeedArticle(title.Trim(), address.Url, parsed ? published : null));
+            result.TryAdd(address, new FeedArticle(title.Trim(), address, parsed ? published : null));
         }
         return result.Values.ToArray();
     }

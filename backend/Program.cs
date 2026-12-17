@@ -49,6 +49,7 @@ app.MapGet("/api/v1/status", async (RadarDb db, IHttpClientFactory clients, Canc
     return new { database = await database, worker };
 });
 app.MapSources();
+app.MapArticles();
 app.MapPost("/api/v1/sources/{id:int}/preview", FeedPreview.Preview);
 await using (var scope = app.Services.CreateAsyncScope())
 {
@@ -59,9 +60,16 @@ app.Run();
 
 public sealed class RadarDb(DbContextOptions<RadarDb> options) : DbContext(options)
 {
+    public DbSet<Article> Articles => Set<Article>();
     public DbSet<NewsSource> Sources => Set<NewsSource>();
     protected override void OnModelCreating(ModelBuilder builder)
     {
+        var articles = builder.Entity<Article>();
+        articles.HasIndex(a => a.Url).IsUnique();
+        articles.HasOne<NewsSource>().WithMany().HasForeignKey(a => a.SourceId).OnDelete(DeleteBehavior.Restrict);
+        articles.Property(a => a.Url).HasMaxLength(1024);
+        articles.Property(a => a.Title).HasMaxLength(500);
+        articles.Property(a => a.Content).HasMaxLength(16000);
         var sources = builder.Entity<NewsSource>();
         sources.HasIndex(s => s.Url).IsUnique();
         sources.Property(s => s.Url).HasMaxLength(1024);

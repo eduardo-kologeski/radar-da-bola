@@ -27,3 +27,11 @@ Depois de verificar os serviços, cadastre no painel o nome e a URL HTTPS da fon
 Para gerar a retrospectiva local do Grêmio, consulte o [guia da demonstração](worker/examples/README.md).
 
 Prévia de RSS 2.0 e Atom via POST /api/v1/sources/{id}/preview com chave administrativa. Use somente fontes autorizadas e ativas com URL pública direta HTTPS na porta 443. O cliente rejeita redirects e destinos IPv6, limita o XML a 2 MB e considera até 100 entradas do mesmo host. O retorno é transitório e ainda não alimenta um acervo.
+
+## Importação de notícias
+
+No painel, cadastre uma fonte autorizada e ative-a. Selecione-a na área Notícias. Use Importar feed para RSS 2.0 ou Atom, ou cole a URL HTTPS de uma matéria do mesmo host e clique em Importar URL. O painel exibe os 100 registros mais recentes e mantém o link de referência. Os dados importados ainda não foram verificados editorialmente.
+
+A API recebe POST /api/v1/sources/{id}/import com {"url":null} para feed ou {"url":"https://example.org/artigo"} para HTML. GET /api/v1/articles lista os resultados. O feed importa metadados. A URL complementa o registro com até 16 mil caracteres extraídos por [Html Agility Pack](https://github.com/zzzprojects/html-agility-pack/blob/master/LICENSE) (MIT). Páginas que exigem JavaScript podem não trazer texto. A chave de deduplicação é a URL sem fragmento e parâmetros utm_*, gclid e fbclid. URLs diferentes com a mesma pauta podem produzir registros distintos. Use links diretos. Redirecionamentos não são seguidos.
+
+Para exercitar a persistência com dotnet test tests, configure RADAR_TEST_DATABASE com a conexão para um PostgreSQL descartável de nome radar_tests. Opcionalmente defina RADAR_LIVE_RSS para o endereço autorizado de um feed estável com matérias HTML no mesmo host, usando uma base vazia. A CI usa respostas controladas e PostgreSQL real.
