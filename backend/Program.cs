@@ -53,6 +53,7 @@ app.MapGet("/api/v1/status", async (RadarDb db, IHttpClientFactory clients, Canc
 });
 app.MapSources();
 app.MapArticles();
+app.MapGet("/api/v1/articles/{id:long}/score-review", ScoreReview.Review);
 app.MapGet("/api/v1/football/serie-a/{year:int}", Football.Snapshot);
 app.MapPost("/api/v1/articles/{id:long}/classify", Editorial.Classify);
 app.MapPost("/api/v1/sources/{id:int}/preview", FeedPreview.Preview);
