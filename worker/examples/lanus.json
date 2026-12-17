@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "date": "2017-11-29",
+  "sources": [
+    "https://gremio.net/noticias/detalhes/21017/",
+    "https://www.gremio.net/noticias/detalhes/23033/gremio-comemora-dois-anos-da-conquista-do-tri-da-america"
+  ],
+  "scenes": [
+    [
+      "abertura",
+      "FINAL • 2017",
+      "Como uma final de Libertadores mudou em apenas catorze minutos? Volte comigo até a Argentina, na noite de vinte e nove de novembro de dois mil e dezessete."
+    ],
+    [
+      "placar",
+      "LANÚS 0 × 1 GRÊMIO",
+      "Na casa do Lanús, o Grêmio abriu o placar aos vinte e sete minutos do primeiro tempo. Fernandinho marcou o primeiro gol da noite."
+    ],
+    [
+      "placar",
+      "LANÚS 0 × 2 GRÊMIO",
+      "Aos quarenta e um, veio o segundo. Luan ampliou a vantagem gremista antes mesmo do intervalo."
+    ],
+    [
+      "intervalo",
+      "27′ → 41′",
+      "Repare na distância entre os gols. Do primeiro ao segundo, passaram só catorze minutos. E o que isso mudou para o Lanús?"
+    ],
+    [
+      "analise",
+      "ANÁLISE",
+      "Na minha leitura, o segundo gol trouxe um dilema. O time argentino precisava atacar mais, mas cada avanço podia deixar espaço para outra arrancada do Grêmio."
+    ],
+    [
+      "placar",
+      "LANÚS 1 × 2 GRÊMIO",
+      "Na segunda etapa, aos vinte e sete minutos, José Sand marcou de pênalti. O Lanús diminuiu a diferença, mas não conseguiu empatar a partida."
+    ],
+    [
+      "titulo",
+      "TRICAMPEÃO",
+      "Fim de jogo na Argentina. Dois a um para o Grêmio e o terceiro título da Libertadores na história do clube."
+    ],
+    [
+      "encerramento",
+      "QUAL FOI O MOMENTO?",
+      "E pra você, qual foi o lance decisivo daquela noite? O primeiro gol de Fernandinho ou o segundo, de Luan? Conta aqui nos comentários."
+    ]
+  ]
+}

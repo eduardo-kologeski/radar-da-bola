@@ -1,0 +1,14 @@
+<main>
+  <header><span aria-hidden="true">◉</span> RADAR DA BOLA</header>
+  <small>ESTÚDIO LOCAL</small>
+  <h1>Estado dos serviços</h1>
+  <form (submit)="$event.preventDefault(); check(token.value)">
+    <label>Chave de acesso<input #token type="password" required autocomplete="current-password"></label>
+    <button [disabled]="busy()">{{ busy() ? 'Consultando…' : 'Verificar serviços' }}</button>
+  </form>
+  <p role="status">{{ message() }}</p>
+  @for (row of rows(); track row[0]) {
+    <section>{{row[0]}} <strong [class.off]="!row[1]">{{row[1] ? 'Online' : 'Indisponível'}}</strong></section>
+  }
+  @if (session()) { <app-sources [key]="session()" /> }
+</main>

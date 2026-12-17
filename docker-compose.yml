@@ -1,0 +1,29 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?configure .env}
+      POSTGRES_DB: radar
+    volumes:
+      - radar:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "radar"]
+      interval: 4s
+      timeout: 3s
+      retries: 15
+  worker:
+    build: ./worker
+  api:
+    build: .
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?configure .env}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?configure .env}
+    depends_on:
+      db:
+        condition: service_healthy
+      worker:
+        condition: service_started
+    ports:
+      - "127.0.0.1:5080:8080"
+volumes:
+  radar:
