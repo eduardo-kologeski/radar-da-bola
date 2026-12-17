@@ -1,5 +1,6 @@
 import {Component,input,signal,OnDestroy} from '@angular/core';
 import {FormsModule} from '@angular/forms';
+import {activeCaption, Caption, captions, webvtt} from './captions';
 
 @Component({
   selector:'app-voice',
@@ -22,18 +23,32 @@ import {FormsModule} from '@angular/forms';
     </form>
     <p role="status">{{message()}}</p>
     @if (audio(); as url) {
-      <audio [src]="url" controls preload="metadata"></audio>
+      <div class="preview" aria-label="Prévia das legendas">
+        @if (current(); as caption) {
+          @for (word of caption.group; track $index) {
+            <span [class.active]="caption.position===$index">{{word.text}}</span>
+          }
+        }
+      </div>
+      <audio #player [src]="url" controls preload="metadata"
+        (play)="sync(player)" (seeked)="sync(player)" (pause)="sync(player)"
+        (ended)="sync(player)"></audio>
       <a [href]="url" download="radar.wav">Baixar WAV</a>
+      <a [href]="subtitles()" download="radar.vtt">Baixar legendas</a>
     }
   `,
   styles:[`textarea,audio{box-sizing:border-box;width:100%;margin:10px 0;display:block}
     textarea{padding:12px;background:#132621;color:white;border:1px solid #537268;border-radius:8px}
-    a{color:#53efa4}button:disabled{opacity:.6}small{letter-spacing:normal;font-weight:400}`]
+    a{color:#53efa4;margin-right:18px}button:disabled{opacity:.6}small{letter-spacing:normal;font-weight:400}
+    .preview{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;min-height:90px;
+      padding:12px;background:#06110e;border-radius:12px;font-weight:800;font-size:clamp(17px,4vw,26px)}
+    .preview span{padding:4px 6px;overflow-wrap:anywhere;max-width:100%;border-radius:5px}
+    .active{background:#ffda49;color:#06110e}`]
 })
 export class Voice implements OnDestroy {
   articleId=input.required<number>();
   key=input.required<string>();
-  scenes=input.required<unknown[]>();
+  scenes=input.required<{narration:string}[]>();
   speed=0.92;
   pause=200;
   phonemes='';
@@ -41,11 +56,28 @@ export class Voice implements OnDestroy {
   audio=signal('');
   message=signal('');
   job=signal('');
+  subtitles=signal('');
+  current=signal<Caption|null>(null);
+  private words:Caption[]=[];
+  private animation?:number;
+
+  sync(player:HTMLAudioElement) {
+    if(this.animation!==undefined) cancelAnimationFrame(this.animation);
+    this.current.set(activeCaption(this.words,player.currentTime));
+    if(!player.paused && !player.ended) {
+      this.animation=requestAnimationFrame(()=>this.sync(player));
+    }
+  }
   private timer?:ReturnType<typeof setTimeout>;
   private controller=new AbortController();
 
   private clear() {
     clearTimeout(this.timer);
+    if(this.animation!==undefined) cancelAnimationFrame(this.animation);
+    if(this.subtitles()) URL.revokeObjectURL(this.subtitles());
+    this.subtitles.set('');
+    this.current.set(null);
+    this.words=[];
     if(this.audio()) URL.revokeObjectURL(this.audio());
     this.audio.set('');
     this.job.set('');
@@ -94,10 +126,13 @@ export class Voice implements OnDestroy {
         return;
       }
       if(data.state!=='ready') throw new Error('Falha na síntese. Confira os modelos e tente novamente.');
-      const file=await fetch(base+'/audio',{headers,signal});
-      if(!file.ok) throw new Error('Falha ao baixar a narração.');
-      const blob=await file.blob();
+      const [file,timing]=await Promise.all(['/audio','/timeline'].map(suffix=>
+        fetch(base+suffix,{headers,signal})));
+      if(!file.ok || !timing.ok) throw new Error('Falha ao baixar a narração e as legendas.');
+      const [blob,scenes]=await Promise.all([file.blob(),timing.json()]);
       if(signal.aborted) return;
+      this.words=captions(scenes,this.scenes().map(scene=>scene.narration));
+      this.subtitles.set(URL.createObjectURL(new Blob([webvtt(this.words)],{type:'text/vtt'})));
       this.audio.set(URL.createObjectURL(blob));
       this.job.set(data.id);
       this.message.set('Narração concluída.');

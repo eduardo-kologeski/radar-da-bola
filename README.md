@@ -83,3 +83,7 @@ Em Notícias, verifique o resultado e escolha Planejar vídeo. Após a geração
 POST /api/v1/articles/{id}/voice recebe scenes, speed, pauseMs e pronunciations. GET /api/v1/voice/{job} consulta o estado. Os sufixos /audio e /timeline dão acesso autenticado ao WAV e aos tempos. Cada combinação de roteiro e parâmetros tem um identificador. Repetir o pedido reutiliza a saída ou reinicia uma falha. Há um trabalho por vez, timeout de 15 minutos e reserva mínima de 256 MiB antes da execução. As saídas ficam no volume Docker voice. Não há limpeza automática ou retomada no meio de uma cena. O worker é interno e não deve ser publicado.
 
 Para verificar a integração local com os modelos reais, execute pwsh -File tests/voice_integration.ps1 após compilar as imagens padrão com docker compose build. O teste usa a porta local 5081, uma base em memória, duas matérias controladas e consulta o OpenFootball. As imagens já precisam existir. O projeto de teste é removido ao final. A CI convencional usa testes sem inferência pesada.
+
+## Legendas sincronizadas
+
+O player de voz destaca a palavra ativa pelo relógio real do áudio, inclusive ao avançar ou voltar. A prévia agrupa até três palavras por cena e respeita as lacunas dos timestamps de síntese. O botão Baixar legendas exporta WebVTT com destaque em negrito. A aparência do destaque depende do player que abrir o VTT. O arquivo acompanha o WAV e não contém imagens. A validação dos tempos verifica a ordem das palavras e sua correspondência com o texto. Ela não mede a qualidade da pronúncia.
