@@ -103,3 +103,11 @@ POST /api/v1/templates/preview recebe templateId, version e game. Consulte GET /
 ### Áudio de reportagem
 
 O mixer do worker permite apenas off ou beethoven-9 (tema do quarto movimento da Nona Sinfonia de Beethoven, edição Schott de 1826 em domínio público, adaptação sintetizada localmente). Não usa gravações externas. Os efeitos opcionais usam ruído filtrado. O sinal da voz controla a redução de trilha, com ganho de 0,24 durante a fala e recuperação gradual. Teste com .venv/Scripts/python worker/sound_check.py.
+
+### Vídeo completo a partir da voz
+
+Em Notícias, verifique a matéria, planeje o vídeo e gere a voz. Confira o tempo apresentado. Escolha a trilha (Beethoven ou sem música) e os efeitos, depois use Renderizar vídeo completo. O painel exibe o progresso, toca o MP4 e oferece o download. Use uma velocidade de voz menor se precisar aumentar a duração. Fora do intervalo preferido de 65 a 90 segundos o painel exibe um aviso e conserva a duração real. Cada cena precisa respeitar os limites do respectivo template.
+
+POST /api/v1/articles/{id}/films recebe voice (as mesmas configurações e cenas da síntese), voiceId, track e effects. A API reavalia a notícia, confirma o roteiro e resolve as versões do catálogo. O worker exige o mesmo identificador calculado para a síntese e confere o WAV, cada palavra e os intervalos reais. A saída de 1080 × 1920 a 30 fps usa H.264 e AAC. O FFprobe verifica codecs, tamanho e duração antes da liberação. O worker registra a origem dos dados, configurações da renderização e créditos no volume privado. Não compartilhe esse volume. O progresso e o resultado final usam as rotas de vídeo descritas acima.
+
+Para o teste completo local, compile as imagens com docker compose build, inicie o Ollama e habilite RADAR_TEST_FILM=1 antes de executar pwsh -File tests/voice_integration.ps1. Os artefatos do teste ficam em storage/film-test-* e utilizam matérias controladas. Não representam uma produção aprovada para publicação.

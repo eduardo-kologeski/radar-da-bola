@@ -42,10 +42,7 @@ public static class Narration
             var catalog=Planner.Catalog(await File.ReadAllTextAsync(
                 Path.Combine(environment.ContentRootPath,"catalog.json"),ct));
             if(!Valid(review,request,catalog)) return Results.BadRequest();
-            var body=JsonSerializer.Serialize(new {
-                plan=new { version=1, review=new { confirmed=true }, scenes=request.Scenes },
-                options=new { speed=request.Speed, pause_ms=request.PauseMs, pronunciations=request.Pronunciations??new() }
-            },JsonSerializerOptions.Web);
+            var body=JsonSerializer.Serialize(Payload(request),JsonSerializerOptions.Web);
             using var message=new HttpRequestMessage(HttpMethod.Post,"/v1/voice")
                 {Content=new StringContent(body,Encoding.UTF8,"application/json")};
             return await Send(factory,message,null,ct);
@@ -53,6 +50,11 @@ public static class Narration
         catch(Exception e) when(e is IOException or JsonException or InvalidDataException)
         { return Results.StatusCode(502); }
     }
+
+    public static object Payload(VoiceRequest request) => new {
+        plan=new {version=1,review=new {confirmed=true},scenes=request.Scenes},
+        options=new {speed=request.Speed,pause_ms=request.PauseMs,pronunciations=request.Pronunciations??new()}
+    };
 
     public static async Task<IResult> Get(string job,string? kind,IHttpClientFactory factory,CancellationToken ct)
     {

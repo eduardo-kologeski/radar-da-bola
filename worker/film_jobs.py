@@ -9,6 +9,8 @@ import subprocess
 import sys
 import tempfile
 import threading
+import voice_jobs
+from sound import credits
 
 ROOT = Path("storage/films")
 ROUTE = re.compile(r"/v1/films/([a-f0-9]{64})(/mp4)?")
@@ -27,7 +29,8 @@ def validate(payload: dict) -> None:
         if type(game.get(key)) is not int or not 0<=game[key]<=38:
             raise ValueError("Dados esportivos inválidos")
     templates = payload.get("templates")
-    if not isinstance(templates,list) or len(templates)!=1:
+    narrated="voice" in payload
+    if not isinstance(templates,list) or len(templates)!=(6 if narrated else 1):
         raise ValueError("Composição ausente")
     for item in templates:
         if not isinstance(item,dict) or item.get("role") not in (
@@ -44,6 +47,18 @@ def validate(payload: dict) -> None:
                     not isinstance(row,dict) or not isinstance(row.get("team"),str) or
                     any(type(row.get(k)) is not int for k in ("games","points","difference")) for row in rows):
                 raise ValueError("Classificação ausente")
+    if narrated:
+        credits(payload.get("track"),payload.get("effects"))
+        voice=payload["voice"]
+        if not isinstance(voice,dict) or voice_jobs.identify(voice)!=payload.get("voiceId"):
+            raise ValueError("Narração divergente")
+        plan=voice["plan"]
+        if len(plan["scenes"])!=6 or len(payload.get("previous",[]))!=2:
+            raise ValueError("Plano incompleto")
+        for scene,template in zip(plan["scenes"],templates):
+            if (scene["template"],scene["role"],scene["version"])!=(
+                    template["id"],template["role"],template["version"]):
+                raise ValueError("Versão incompatível")
 
 
 def inspect(path: Path, duration: float, narrated: bool) -> dict:
@@ -65,7 +80,8 @@ def encode(folder: Path, duration: float, draw, audio=None) -> None:
     cmd=["ffmpeg","-nostdin","-v","error","-f","rawvideo","-pix_fmt","rgb24","-s","1080x1920",
          "-r","30","-i","pipe:0"]
     if audio:
-        cmd += ["-i",str(audio),"-c:a","aac","-b:a","160k","-ar","48000"]
+        cmd += ["-i",str(audio),"-af","loudnorm=I=-16:TP=-1.5:LRA=9",
+                "-c:a","aac","-b:a","160k","-ar","48000"]
     cmd += ["-filter_threads","1","-c:v","libx264","-threads","2","-preset","ultrafast",
             "-crf","19","-pix_fmt","yuv420p","-movflags","+faststart",str(path)]
     frames=math.ceil(30*duration)
@@ -88,6 +104,25 @@ def encode(folder: Path, duration: float, draw, audio=None) -> None:
 def render(folder: Path, payload: dict) -> None:
     from composition import frame
     validate(payload)
+    if "voice" in payload:
+        from sound import mix_voice
+        source=voice_jobs.ROOT/payload["voiceId"]
+        voice_jobs.validate_audio(source,payload["voice"]["plan"])
+        scenes=json.loads((source/"scenes.json").read_text(encoding="utf8"))
+        audio=folder/"mix.wav"
+        rights=mix_voice(source/"voice.wav",scenes,audio,payload["track"],payload["effects"])
+        (folder/"credits.json").write_text(json.dumps(rights))
+
+        def draw(t):
+            i=max(index for index,scene in enumerate(scenes) if scene["start"]<=t)
+            scene=scenes[i]
+            previous=payload["previous"][i-2] if i in (2,3) else None
+            return frame(payload["game"],payload["templates"][i],t-scene["start"],
+                         scene["end"]-scene["start"],previous=previous,
+                         start=scene["start"],words=scene["words"],preview=False)
+        encode(folder,scenes[-1]["end"],draw,audio)
+        audio.unlink()
+        return
     item=payload["templates"][0]
     seconds=min(item["maxSeconds"],max(4,item["minSeconds"]))
     encode(folder,seconds,lambda t:frame(payload["game"],item,t,seconds,
@@ -117,6 +152,14 @@ def run(job: str,payload: dict) -> None:
 def start(payload: dict) -> tuple[int,dict]:
     global _running
     validate(payload)
+    if "voice" in payload:
+        source=voice_jobs.ROOT/payload["voiceId"]
+        if not (source/"voice.wav").is_file():
+            return 409,{"state":"missing_voice"}
+        scenes=json.loads((source/"scenes.json").read_text(encoding="utf8"))
+        if any(not style["minSeconds"]<=scene["end"]-scene["start"]<=style["maxSeconds"]
+               for scene,style in zip(scenes,payload["templates"])):
+            return 422,{"state":"duration"}
     job=hashlib.sha256(b"film.v1:"+json.dumps(payload,sort_keys=True,allow_nan=False).encode()).hexdigest()
     with _lock:
         ROOT.mkdir(parents=True,exist_ok=True)
