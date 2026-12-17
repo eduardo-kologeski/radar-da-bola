@@ -39,6 +39,10 @@ interface Article {
         <div>Coleta {{article.collected | date:'dd/MM/yyyy HH:mm'}}</div>
         <div>Origem {{article.origin}}</div>
         <a [href]="article.url" target="_blank" rel="noreferrer">Abrir referência</a>
+        <p><button [disabled]="classifying() !== null" (click)="classify(article.id)">
+          {{classifying() === article.id ? 'Analisando…' : 'Classificar com IA local'}}
+        </button></p>
+        <p role="status">{{categories()[article.id]}}</p>
       </details>
     }
   `,
@@ -57,6 +61,30 @@ export class News {
   busy = signal(false);
   sourceId = 0;
   url = '';
+  classifying = signal<number|null>(null);
+  categories = signal<Record<number,string>>({});
+
+  async classify(id:number) {
+    if (this.classifying() !== null) return;
+    this.classifying.set(id);
+    let message = 'Não foi possível classificar. Confira o Ollama e o modelo local.';
+    try {
+      const r = await fetch('/api/v1/articles/'+id+'/classify',{
+        method:'POST', headers:{Authorization:'Bearer '+this.key()}
+      });
+      if (r.ok) {
+        const data = await r.json();
+        message = 'Sugestão de IA • '+data.category+' • '+data.model+' • '+data.promptVersion;
+      } else if (r.status === 502) message = 'A resposta do modelo foi rejeitada.';
+      else if (r.status === 504) message = 'Tempo de classificação esgotado.';
+      else if (r.status === 429) message = 'O modelo está ocupado. Tente novamente.';
+    } catch {
+      message = 'Serviço indisponível.';
+    } finally {
+      this.categories.update(values => ({...values,[id]:message}));
+      this.classifying.set(null);
+    }
+  }
   ngOnInit() { void this.load(); }
   valid() { return this.sources().some(s => s.id === this.sourceId && s.enabled); }
 

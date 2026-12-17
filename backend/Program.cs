@@ -25,6 +25,7 @@ builder.Services.AddHttpClient("feeds", client => {
     client.MaxResponseContentBufferSize = 2_000_000;
     client.DefaultRequestHeaders.UserAgent.ParseAdd("RadarDaBola/1.0");
 }).ConfigurePrimaryHttpMessageHandler(FeedPreview.Handler);
+builder.Services.AddEditorial();
 var app = builder.Build();
 app.UseExceptionHandler();
 app.UseDefaultFiles();
@@ -50,6 +51,7 @@ app.MapGet("/api/v1/status", async (RadarDb db, IHttpClientFactory clients, Canc
 });
 app.MapSources();
 app.MapArticles();
+app.MapPost("/api/v1/articles/{id:long}/classify", Editorial.Classify);
 app.MapPost("/api/v1/sources/{id:int}/preview", FeedPreview.Preview);
 await using (var scope = app.Services.CreateAsyncScope())
 {
