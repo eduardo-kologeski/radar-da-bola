@@ -44,6 +44,22 @@ class FilmTests(unittest.TestCase):
             (folder/"voice.wav").touch()
             (folder/"scenes.json").write_text(json.dumps([{"start":0,"end":22}]*6))
             self.assertEqual(film_jobs.start(payload)[0],422)
+            payload.update(source="https://raw.githubusercontent.com/openfootball/football.json/master/2025/br.1.json",
+                           references=["https://a.test","https://b.test"])
+            key=film_jobs.identifier(payload)
+            manifest=folder/"manifest.json"
+            manifest.write_text(json.dumps(payload))
+            self.assertFalse(film_jobs.licensed(folder,key))
+            rights=folder/"credits.json"
+            rights.write_text(json.dumps(film_jobs.credits("off",False)))
+            self.assertTrue(film_jobs.licensed(folder,key))
+            for change in ({"references":["https://a.test"]},{"source":"https://fake.test"}):
+                altered=dict(payload,**change)
+                manifest.write_text(json.dumps(altered))
+                self.assertFalse(film_jobs.licensed(folder,film_jobs.identifier(altered)))
+            manifest.write_text(json.dumps(payload))
+            rights.write_text("{}")
+            self.assertFalse(film_jobs.licensed(folder,key))
         voice["options"]["speed"]=.88
         with self.assertRaises(ValueError):
             film_jobs.validate(payload)

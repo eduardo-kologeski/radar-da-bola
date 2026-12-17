@@ -33,6 +33,7 @@ public static class ProductionApi
             var job=await db.Productions.AsNoTracking().Include(p=>p.Events).SingleOrDefaultAsync(p=>p.Id==id,ct);
             if(job==null) return Results.NotFound();
             return Results.Ok(new {job.Id,job.ArticleId,job.Phase,job.Created,job.Updated,job.Progress,job.Error,
+                Quality=job.QualityJson==null ? null : JsonSerializer.Deserialize<QualityResult>(job.QualityJson,JsonSerializerOptions.Web),
                 Events=job.Events.OrderBy(e=>e.Id),Plan=job.PlanJson==null ? null : job.Plan(),
                 Review=job.ReviewJson==null ? null : JsonSerializer.Deserialize<Report>(job.ReviewJson,JsonSerializerOptions.Web),
                 FilmId=job.Phase==Phase.Ready ? job.FilmId : null});

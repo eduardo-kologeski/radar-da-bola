@@ -11,6 +11,7 @@ import tempfile
 import threading
 import voice_jobs
 from sound import credits
+from urllib.parse import urlsplit
 
 ROOT = Path("storage/films")
 ROUTE = re.compile(r"/v1/films/([a-f0-9]{64})(/mp4)?")
@@ -149,6 +150,28 @@ def run(job: str,payload: dict) -> None:
             _running=None
 
 
+def identifier(payload: dict) -> str:
+    return hashlib.sha256(b"film.v1:"+json.dumps(payload,sort_keys=True,allow_nan=False).encode()).hexdigest()
+
+
+def licensed(folder: Path, job: str) -> bool:
+    try:
+        data=json.loads((folder/"manifest.json").read_text())
+        validate(data)
+        if identifier(data)!=job or not re.fullmatch(
+                r"https://raw\.githubusercontent\.com/openfootball/football\.json/master/20\d\d/br\.1\.json",
+                data["source"]):
+            return False
+        if "voice" not in data:
+            return True
+        urls=[urlsplit(url) for url in data["references"]]
+        if len({u.hostname for u in urls if u.scheme=="https" and u.hostname})<2:
+            return False
+        return json.loads((folder/"credits.json").read_text())==credits(data["track"],data["effects"])
+    except (OSError,ValueError,TypeError,KeyError,AttributeError,IndexError):
+        return False
+
+
 def start(payload: dict) -> tuple[int,dict]:
     global _running
     validate(payload)
@@ -160,10 +183,12 @@ def start(payload: dict) -> tuple[int,dict]:
         if any(not style["minSeconds"]<=scene["end"]-scene["start"]<=style["maxSeconds"]
                for scene,style in zip(scenes,payload["templates"])):
             return 422,{"state":"duration"}
-    job=hashlib.sha256(b"film.v1:"+json.dumps(payload,sort_keys=True,allow_nan=False).encode()).hexdigest()
+    job=identifier(payload)
     with _lock:
         ROOT.mkdir(parents=True,exist_ok=True)
         if (ROOT/job/"video.mp4").is_file():
+            if not licensed(ROOT/job,job):
+                return 422,{"id":job,"state":"rejected"}
             return 200,{"id":job,"state":"ready"}
         if _running and _running[0]!=job:
             return 429,{"state":"busy"}
@@ -179,8 +204,10 @@ def start(payload: dict) -> tuple[int,dict]:
 def status(job: str) -> tuple[int,dict]:
     with _lock:
         if (ROOT/job/"video.mp4").is_file():
+            if not licensed(ROOT/job,job):
+                return 200,{"id":job,"state":"rejected","licensed":False}
             profile=json.loads((ROOT/job/"profile.json").read_text())
-            return 200,{"id":job,"state":"ready","progress":100,**profile}
+            return 200,{**profile,"id":job,"state":"ready","progress":100,"licensed":True}
         if _running and _running[0]==job:
             progress=0
             if _running[1]:

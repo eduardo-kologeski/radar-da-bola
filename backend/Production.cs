@@ -19,6 +19,7 @@ public sealed class Production
     public string? VoiceId { get; set; }
     public string? FilmId { get; set; }
     public string? PlanJson { get; set; }
+    public string? QualityJson { get; set; }
     public string? ReviewJson { get; set; }
     public List<ProductionEvent> Events { get; set; } = [];
 
@@ -70,6 +71,7 @@ public sealed class Production
         {
             PlanJson=null;
             ReviewJson=null;
+            QualityJson=null;
             VoiceId=null;
             FilmId=null;
             Move(Phase.Verifying,5);

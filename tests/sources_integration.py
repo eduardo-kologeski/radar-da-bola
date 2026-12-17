@@ -55,5 +55,7 @@ if __name__ == "__main__":
             break
         time.sleep(2)
     assert status["phase"] == "Rejected" and not status["filmId"], status
+    assert status["quality"]["score"] == 0 and not status["quality"]["approved"]
+    assert status["quality"]["reasons"]
     assert len(call("GET","/productions")) == 1
     print("Fila idempotente e rejeição de fonte inativa validadas.")

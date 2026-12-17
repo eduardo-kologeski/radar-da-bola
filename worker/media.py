@@ -60,6 +60,8 @@ class Status(BaseHTTPRequestHandler):
                 path = voice_jobs.ROOT / job / name
             if not path.is_file():
                 return self.send_error(404)
+            if film and not film_jobs.licensed(path.parent,job):
+                return self.send_error(403)
             with path.open("rb") as src:
                 self.send_response(200)
                 self.send_header("Content-Type",mime)

@@ -13,6 +13,7 @@ interface Job {
 }
 
 interface JobDetail {
+  quality?:{score:number;approved:boolean;reasons:string[]};
   id:number;
   events:{id:number;phase:string;at:string;detail?:string}[];
   plan?:{scenes:{template:string;narration:string}[]};
@@ -75,6 +76,11 @@ const labels:Record<string,string>={
                 <li>{{e.at | date:'HH:mm:ss'}} • {{label(e.phase)}} {{e.detail}}</li>
               }
             </ol>
+            @if(data.quality;as q){
+              <h4>Qualidade técnica · {{q.score}}/100</h4>
+              <p>{{q.approved ? 'Aguarda revisão editorial' : 'Produção bloqueada'}}</p>
+              @for(reason of q.reasons; track reason){<p>{{reason}}</p>}
+            }
             @if(data.review;as r){
               <h4>Apuração</h4>
               <p>{{r.reason}}</p>

@@ -89,6 +89,7 @@ public sealed class RadarDb(DbContextOptions<RadarDb> options) : DbContext(optio
         jobs.HasIndex(j=>new {j.Phase,j.NextRun});
         jobs.HasOne<Article>().WithMany().HasForeignKey(j=>j.ArticleId).OnDelete(DeleteBehavior.Restrict);
         jobs.Property(j=>j.Updated).IsConcurrencyToken();
+        jobs.Property(j=>j.QualityJson).HasColumnType("jsonb");
         jobs.Property(j=>j.PlanJson).HasColumnType("jsonb");
         jobs.Property(j=>j.ReviewJson).HasColumnType("jsonb");
         jobs.HasMany(j=>j.Events).WithOne().HasForeignKey(e=>e.ProductionId);

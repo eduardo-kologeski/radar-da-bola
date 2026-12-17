@@ -54,6 +54,7 @@ def main(project):
             raise AssertionError(data["error"])
         elif phase=="Ready":
             assert restarted and stopped and resumed
+            assert data["quality"]["approved"] and data["quality"]["score"]==100
             assert voice()==original and original_plan==data["plan"]
             assert sum(x["phase"]=="Planning" for x in data["events"])==1
             mp4=call("films/"+data["filmId"]+"/mp4",raw=True)

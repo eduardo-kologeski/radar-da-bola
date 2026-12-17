@@ -132,6 +132,9 @@ namespace backend.Migrations
                     b.Property<int>("Progress")
                         .HasColumnType("integer");
 
+                    b.Property<string>("QualityJson")
+                        .HasColumnType("jsonb");
+
                     b.Property<int?>("ResumeAt")
                         .HasColumnType("integer");
 

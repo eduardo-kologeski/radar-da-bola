@@ -130,3 +130,9 @@ Para testar recuperação em ambiente descartável, defina RADAR_TEST_PRODUCTION
 ### Acompanhamento
 
 O painel de Produção mostra os 100 trabalhos mais recentes e permite filtrar por andamento, pronto, bloqueado ou falha. Os percentuais de voz indicam a etapa. Na renderização o percentual é atualizado pelo número de quadros processados no worker. Abra Ver etapas para conferir os horários, as referências, a leitura esportiva e o roteiro. Em um trabalho pronto, use Assistir para carregar o vídeo e baixar o MP4. Pronto para avaliação não implica aprovação editorial.
+
+### Qualidade na fila de produção
+
+Em "Ver etapas", a API apresenta a avaliação salva em `quality`. Cada critério vale 20 pontos e todos são obrigatórios para liberar a produção. A fila verifica referências corroborantes, consistência do placar e retrospecto, manifesto e créditos de áudio, perfil audiovisual e coincidências de 12 palavras consecutivas com as matérias corroborantes. Uma interrupção por falta de evidência antes da avaliação completa registra zero e o motivo. Produções anteriores à migração podem não ter nota.
+
+O worker confere o identificador do manifesto, a origem esportiva e, para vídeos narrados, os domínios e créditos antes de servir o MP4. A nota completa se aplica à fila, não às prévias ou exportações manuais. A comparação textual não detecta paráfrases. A nota não certifica direitos de terceiros nem substitui a revisão de voz, imagens e conteúdo pelo responsável editorial.

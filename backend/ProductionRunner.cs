@@ -5,7 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-public record WorkerState(string Id,string State,int Progress=0,double Seconds=0,int Frames=0,bool Narrated=false);
+public record WorkerState(string Id,string State,int Progress=0,double Seconds=0,int Frames=0,bool Narrated=false,bool Licensed=false);
 
 public sealed class ProductionRunner(RadarDb db, IFootballData football, Planner planner,
     IHttpClientFactory factory, IWebHostEnvironment env, IBackgroundJobClient queue, ILogger<ProductionRunner> logger)
@@ -68,8 +68,14 @@ public sealed class ProductionRunner(RadarDb db, IFootballData football, Planner
         if(report?.Confirmed==true) return report;
         if(report?.Reason is "Consulta esportiva expirou" or "Evidência indisponível ou inválida")
             throw new HttpRequestException();
-        job.Move(Phase.Rejected,job.Progress,report?.Reason ?? "Fonte inativa ou notícia indisponível.");
+        Reject(job,report?.Reason ?? "Fonte inativa ou notícia indisponível.");
         return null;
+    }
+
+    private static void Reject(Production job,string reason)
+    {
+        job.QualityJson=JsonSerializer.Serialize(QualityResult.Block(reason),Json);
+        job.Move(Phase.Rejected,job.Progress,reason);
     }
 
     private async Task<WorkerState?> Send(Production job,string service,string? key,object? payload,CancellationToken ct)
@@ -97,13 +103,18 @@ public sealed class ProductionRunner(RadarDb db, IFootballData football, Planner
         }
         if(response.StatusCode is HttpStatusCode.UnprocessableEntity or HttpStatusCode.BadRequest)
         {
-            job.Move(Phase.Rejected,job.Progress,"Parâmetros ou duração incompatíveis com o catálogo.");
+            Reject(job,"Parâmetros, créditos ou duração incompatíveis com o catálogo.");
             return null;
         }
         response.EnsureSuccessStatusCode();
         var state=await response.Content.ReadFromJsonAsync<WorkerState>(ct) ?? throw new JsonException();
         if(!Regex.IsMatch(state.Id??"",@"\A[a-f0-9]{64}\z") || key!=null && state.Id!=key ||
-            state.State is not ("ready" or "running" or "failed")) throw new JsonException();
+            state.State is not ("ready" or "running" or "failed" or "rejected")) throw new JsonException();
+        if(state.State=="rejected")
+        {
+            Reject(job,"Manifesto, referências ou créditos inválidos.");
+            return null;
+        }
         if(state.State=="failed")
         {
             if(service=="voice") job.VoiceId=null;
@@ -142,7 +153,7 @@ public sealed class ProductionRunner(RadarDb db, IFootballData football, Planner
                     var catalog=Planner.Catalog(await File.ReadAllTextAsync(Path.Combine(env.ContentRootPath,"catalog.json"),ct));
                     if(!Narration.Valid(current,voice,catalog))
                     {
-                        job.Move(Phase.Rejected,job.Progress,"Dados ou catálogo alterados. Refaça a apuração.");
+                        Reject(job,"Dados ou catálogo alterados. Refaça a apuração.");
                         return;
                     }
                     payload=audio ? Narration.Payload(voice) :
@@ -164,17 +175,14 @@ public sealed class ProductionRunner(RadarDb db, IFootballData football, Planner
             case Phase.Validating:
                 var final=await Send(job,"films",job.FilmId,null,ct);
                 if(final==null) return;
-                if(final.State!="ready" || !final.Narrated || final.Seconds<=0 ||
-                    final.Frames<=0 || Math.Abs(final.Frames/30d-final.Seconds)>.04)
-                {
-                    job.Move(Phase.Rejected,96,"O MP4 não passou na verificação técnica.");
-                    return;
-                }
                 var verified=await Verify(job,ct);
                 if(verified==null) return;
                 var plan=job.Plan();
-                if(verified.Fact!=plan.Review.Fact || !verified.Previous.SequenceEqual(plan.Review.Previous))
-                    job.Move(Phase.Rejected,96,"O resultado mudou durante a produção.");
+                var ids=verified.Sources.Where(s=>s.Status=="corrobora").Select(s=>s.ArticleId).ToArray();
+                var articles=await db.Articles.AsNoTracking().Where(a=>ids.Contains(a.Id)).ToArrayAsync(ct);
+                var quality=QualityResult.Assess(plan,verified,final,articles);
+                job.QualityJson=JsonSerializer.Serialize(quality,Json);
+                if(!quality.Approved) job.Move(Phase.Rejected,96,quality.Reasons[0]);
                 else job.Move(Phase.Ready,100);
                 break;
         }
