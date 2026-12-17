@@ -1,3 +1,4 @@
+import {Film} from './film';
 import {Component,input,signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {DatePipe} from '@angular/common';
@@ -8,7 +9,7 @@ interface Template {id:string;name?:string;version:number;role:string;accent:str
 
 @Component({
   selector:'app-template-preview',
-  imports:[FormsModule,DatePipe],
+  imports:[FormsModule,DatePipe,Film],
   template:`
     <details>
       <summary (click)="reload()">Prévia dos templates</summary>
@@ -36,6 +37,10 @@ interface Template {id:string;name?:string;version:number;role:string;accent:str
             <section [class]="choice.animation">
               <b>RODADA {{game.round}}</b>
               @switch(choice.role) {
+                @case('classificação') {
+                  <h3>Top 5</h3>
+                  <p>O MP4 calcula a tabela até o dia e a rodada da partida.</p>
+                }
                 @case('abertura') { <h3>Brasileirão</h3><p>{{game.home}} × {{game.away}}</p> }
                 @case('placar') {
                   <p>{{game.home}}</p>
@@ -60,6 +65,10 @@ interface Template {id:string;name?:string;version:number;role:string;accent:str
         }
         <p>{{choice.id}} • {{choice.minSeconds}} a {{choice.maxSeconds}} s</p>
         <button type="button" (click)="replay()">Repetir animação</button>
+        @for (variant of [choice]; track variant.id + index + variant.version) {
+          <app-film [key]="key()" path="/api/v1/templates/preview"
+            [payload]="{game,templateId:variant.id,version:variant.version}" />
+        }
       }
     </details>
   `,

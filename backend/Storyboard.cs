@@ -15,7 +15,7 @@ public sealed class Planner(IEditorialModel model,string root)
     {
         var items=JsonSerializer.Deserialize<Template[]>(json,JsonSerializerOptions.Web);
         if(items==null || items.Length>100 || items.Any(t=>t is null ||
-            !Regex.IsMatch(t.Id??"",@"\A[a-z][a-z0-9_-]{0,48}\z") || !Roles.Contains(t.Role) ||
+            !Regex.IsMatch(t.Id??"",@"\A[a-z][a-z0-9_-]{0,48}\z") || (!Roles.Contains(t.Role) && t.Role!="classificação") ||
             t.Version<1 || t.MinSeconds<1 || t.MaxSeconds<t.MinSeconds || t.MaxSeconds>90 ||
             !Regex.IsMatch(t.Accent??"",@"\A#[0-9a-fA-F]{6}\z") ||
             t.Animation is not ("slide" or "zoom" or "fade") || t.Name?.Length>80) ||

@@ -3,6 +3,7 @@ import subprocess
 import sys
 import shutil
 import voice_jobs
+import film_jobs
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -33,25 +34,30 @@ class Status(BaseHTTPRequestHandler):
         self.wfile.write(raw)
 
     def do_POST(self) -> None:
-        if self.path != "/v1/voice":
+        if self.path not in ("/v1/voice","/v1/films"):
             return self.send_error(404)
         try:
             length = int(self.headers.get("Content-Length","0"))
             if not 0 < length <= 131072:
                 return self.send_error(413)
             self.connection.settimeout(15)
-            self.reply(*voice_jobs.start(json.loads(self.rfile.read(length))))
+            jobs = film_jobs if self.path == "/v1/films" else voice_jobs
+            self.reply(*jobs.start(json.loads(self.rfile.read(length))))
         except (ValueError, RecursionError):
             self.reply(400, {"state":"invalid"})
 
     def do_GET(self) -> None:
-        route = voice_jobs.ROUTE.fullmatch(self.path)
+        film = film_jobs.ROUTE.fullmatch(self.path)
+        route = film or voice_jobs.ROUTE.fullmatch(self.path)
         if route:
             job, kind = route.groups()
             if kind is None:
-                return self.reply(*voice_jobs.status(job))
-            name, mime = voice_jobs.FILES[kind]
-            path = voice_jobs.ROOT / job / name
+                return self.reply(*(film_jobs if film else voice_jobs).status(job))
+            if film:
+                path, mime = film_jobs.ROOT / job / "video.mp4", "video/mp4"
+            else:
+                name, mime = voice_jobs.FILES[kind]
+                path = voice_jobs.ROOT / job / name
             if not path.is_file():
                 return self.send_error(404)
             with path.open("rb") as src:

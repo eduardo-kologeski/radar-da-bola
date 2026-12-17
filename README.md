@@ -93,3 +93,9 @@ O player de voz destaca a palavra ativa pelo relógio real do áudio, inclusive 
 Em Brasileirão, consulte uma data com jogos, abra Prévia dos templates e escolha uma partida. A visualização 9:16 do navegador usa apenas resultados reais do recorte. Para comparar gols, escolha uma composição de retrospecto. A prévia usa dados da partida selecionada e não substitui a renderização final de uma cena.
 
 O Compose monta backend/catalog.json em modo de leitura. GET /api/v1/templates, o planejamento e a validação do roteiro leem o arquivo atualizado a cada consulta. Acrescente uma variante ao array e clique em Atualizar catálogo. Use, por exemplo, {"id":"placar-ouro","name":"Placar ouro","role":"placar","version":1,"minSeconds":2,"maxSeconds":35,"animation":"zoom","accent":"#ffda49"}. O id precisa ser único. As animações permitidas são slide, zoom e fade. O campo accent aceita seis dígitos hexadecimais com #. O sistema suporta novas variantes dos papéis existentes. Desenhos inteiramente novos exigem implementação do respectivo renderizador. O catálogo não executa código nem permite URLs de recursos.
+
+### Exportação isolada
+
+Na prévia da Série A, Gerar prévia MP4 solicita uma composição silenciosa em 1080 × 1920 a 30 fps. O servidor exige correspondência exata entre a partida enviada e a base consultada. A variante top-five calcula a tabela até a rodada e a data da partida e mostra os cinco primeiros com jogos, saldo e pontos. Dados parciais são identificados na imagem. A prévia rápida da tabela no navegador é descritiva. Consulte o MP4 para ver os números animados.
+
+POST /api/v1/templates/preview recebe templateId, version e game. Consulte GET /api/v1/films/{job} para ver progresso e acrescente /mp4 para baixar o resultado autenticado. O worker confere o arquivo com FFprobe antes de liberá-lo e armazena o MP4 e o manifesto no volume local. O perfil de prévia não exige áudio nem a duração de um vídeo completo.

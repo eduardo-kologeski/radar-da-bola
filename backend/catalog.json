@@ -1,5 +1,15 @@
 [
   {
+    "id": "top-five",
+    "role": "classificação",
+    "version": 1,
+    "minSeconds": 5,
+    "maxSeconds": 12,
+    "name": "Cinco primeiros até o dia da partida",
+    "animation": "slide",
+    "accent": "#ffdb57"
+  },
+  {
     "id": "headline",
     "role": "abertura",
     "version": 1,
