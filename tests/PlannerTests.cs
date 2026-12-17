@@ -55,6 +55,27 @@ public class PlannerTests
         "O resultado supera a média de pontos dos últimos jogos.");
 
     [Fact]
+    public void CommentaryUsesClubNamesAndConditionalTactics()
+    {
+        var report=Review with {Fact=new(36,new(2025,11,25),"Grêmio FBPA","Fluminense FC",1,2),
+            Previous=[new("Grêmio FBPA",5,4,6,8),new("Fluminense FC",5,7,5,3)]};
+        foreach(var angle in new[]{"forma","placar"})
+        {
+            var lines=Planner.Write(report,angle);
+            Assert.Contains("O Fluminense venceu o Grêmio por 2 a 1",lines[1]);
+            Assert.Contains("simular",lines[4]);
+            Assert.Contains("Se o lateral",lines[4]);
+            Assert.DoesNotContain("FBPA",string.Join(" ",lines));
+            Assert.DoesNotContain(" FC",string.Join(" ",lines));
+        }
+        Assert.Equal("Grêmio FBPA",report.Fact.Home);
+        Assert.Equal("Vasco da Gama",ClubNames.Display("CR Vasco da Gama"));
+        Assert.Equal("São Paulo",ClubNames.Display("São Paulo F.C."));
+        Assert.Equal("Sport Recife",ClubNames.Display("SC Recife"));
+        Assert.Equal("Atlético Mineiro",ClubNames.Display("CA Mineiro"));
+    }
+
+    [Fact]
     public void RejectsUnsupportedTemplatesAndUnverifiedScripts()
     {
         var catalog=Planner.Catalog(File.ReadAllText(Path.Combine(DirectoryPath,"catalog.json")));

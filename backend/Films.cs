@@ -37,7 +37,8 @@ public static class Films
     {
             var templates=request.Voice.Scenes.Select(s=>catalog.Single(t=>t.Id==s.Template)).ToArray();
             return new {
-                version=1,game=review.Fact,templates,source=review.Evidence,review.Previous,
+                version=1,visualVersion=2,game=ClubNames.Display(review.Fact!),templates,source=review.Evidence,
+                previous=review.Previous.Select(t=>t with {Team=ClubNames.Display(t.Team)}),
                 references=review.Sources.Where(s=>s.Status=="corrobora").Select(s=>s.Url).OrderBy(u=>u),
                 voice=Narration.Payload(request.Voice),request.VoiceId,request.Track,request.Effects
             };
@@ -62,8 +63,8 @@ public static class Films
             if(item is null) return Results.Conflict();
             var game=request.Game;
             var table=item.Role=="classificação" ? Football.Calculate(season,game.Date.Year,game.Round,game.Date) : null;
-            return await Submit(new {version=1,game,templates=new[]{item},source=season.Source,
-                standings=table?.Standings.Take(5),partial=table?.Partial},factory,ct);
+            return await Submit(new {version=1,visualVersion=2,game=ClubNames.Display(game),templates=new[]{item},source=season.Source,
+                standings=table?.Standings.Take(5).Select(t=>t with {Team=ClubNames.Display(t.Team)}),partial=table?.Partial},factory,ct);
         }
         catch(OperationCanceledException) when(!ct.IsCancellationRequested) { return Results.StatusCode(504); }
         catch(Exception ex) when(ex is IOException or InvalidDataException or JsonException or HttpRequestException

@@ -136,3 +136,9 @@ O painel de Produção mostra os 100 trabalhos mais recentes e permite filtrar p
 Em "Ver etapas", a API apresenta a avaliação salva em `quality`. Cada critério vale 20 pontos e todos são obrigatórios para liberar a produção. A fila verifica referências corroborantes, consistência do placar e retrospecto, manifesto e créditos de áudio, perfil audiovisual e coincidências de 12 palavras consecutivas com as matérias corroborantes. Uma interrupção por falta de evidência antes da avaliação completa registra zero e o motivo. Produções anteriores à migração podem não ter nota.
 
 O worker confere o identificador do manifesto, a origem esportiva e, para vídeos narrados, os domínios e créditos antes de servir o MP4. A nota completa se aplica à fila, não às prévias ou exportações manuais. A comparação textual não detecta paráfrases. A nota não certifica direitos de terceiros nem substitui a revisão de voz, imagens e conteúdo pelo responsável editorial.
+
+### Vídeos com jogadores e leitura tática
+
+Os roteiros `result.pt-BR.v2` usam o nome corrente do clube na fala, nas legendas e nas ilustrações. A apuração continua a comparar os nomes originais do provedor. A alteração de `visualVersion` separa os novos renders das versões anteriores em cache. Para atualizar um roteiro antigo, gere novamente o plano e a voz.
+
+Os jogadores são desenhos articulados do próprio projeto. As cores e faixas são ilustrativas, sem reprodução de escudos, patrocinadores ou atletas identificáveis. A simulação explica uma possibilidade de ataque pelo lado e a cobertura do volante. Não há dados de rastreamento ou inferência da formação real dos times. A escolha do time que ataca serve à demonstração (vencedor ou mandante em empate). O campo usa as marcas de tempo da fala para iniciar os movimentos. Os testes de animação em `worker/test_action.py` exigem Pillow e font-roboto, presentes no ambiente de mídia.
