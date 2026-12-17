@@ -87,3 +87,9 @@ Para verificar a integração local com os modelos reais, execute pwsh -File tes
 ## Legendas sincronizadas
 
 O player de voz destaca a palavra ativa pelo relógio real do áudio, inclusive ao avançar ou voltar. A prévia agrupa até três palavras por cena e respeita as lacunas dos timestamps de síntese. O botão Baixar legendas exporta WebVTT com destaque em negrito. A aparência do destaque depende do player que abrir o VTT. O arquivo acompanha o WAV e não contém imagens. A validação dos tempos verifica a ordem das palavras e sua correspondência com o texto. Ela não mede a qualidade da pronúncia.
+
+## Composições no painel
+
+Em Brasileirão, consulte uma data com jogos, abra Prévia dos templates e escolha uma partida. A visualização 9:16 do navegador usa apenas resultados reais do recorte. Para comparar gols, escolha uma composição de retrospecto. A prévia usa dados da partida selecionada e não substitui a renderização final de uma cena.
+
+O Compose monta backend/catalog.json em modo de leitura. GET /api/v1/templates, o planejamento e a validação do roteiro leem o arquivo atualizado a cada consulta. Acrescente uma variante ao array e clique em Atualizar catálogo. Use, por exemplo, {"id":"placar-ouro","name":"Placar ouro","role":"placar","version":1,"minSeconds":2,"maxSeconds":35,"animation":"zoom","accent":"#ffda49"}. O id precisa ser único. As animações permitidas são slide, zoom e fade. O campo accent aceita seis dígitos hexadecimais com #. O sistema suporta novas variantes dos papéis existentes. Desenhos inteiramente novos exigem implementação do respectivo renderizador. O catálogo não executa código nem permite URLs de recursos.

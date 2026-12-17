@@ -55,6 +55,7 @@ app.MapGet("/api/v1/status", async (RadarDb db, IHttpClientFactory clients, Canc
 app.MapSources();
 app.MapArticles();
 app.MapNarration();
+app.MapGet("/api/v1/templates",Planner.ListTemplates);
 app.MapPost("/api/v1/articles/{id:long}/storyboard", Planner.Create);
 app.MapPost("/api/v1/articles/{id:long}/reviews", ScoreReview.Record);
 app.MapGet("/api/v1/articles/{id:long}/reviews", ScoreReview.History);

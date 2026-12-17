@@ -1,3 +1,4 @@
+import {TemplatePreview} from './template-preview';
 import {Component, input, signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {DatePipe} from '@angular/common';
@@ -10,7 +11,7 @@ interface Snapshot {
 
 @Component({
   selector:'app-standings',
-  imports:[FormsModule,DatePipe],
+  imports:[FormsModule,DatePipe,TemplatePreview],
   template:`
     <h2>Brasileirão • Série A</h2>
     <form (ngSubmit)="load()">
@@ -22,6 +23,7 @@ interface Snapshot {
     @if (snapshot(); as data) {
       <p>Até {{data.through | date:'dd/MM/yyyy'}} • Rodada {{data.round}} • {{data.matches.length}} jogos</p>
       @if (data.partial) { <p>Recorte parcial. Há partidas sem resultado ou fora da data escolhida.</p> }
+      <app-template-preview [games]="data.matches" [key]="key()" />
       <div class="scroll">
         <table>
           <caption>Classificação calculada sem punições ou desempates disciplinares</caption>
