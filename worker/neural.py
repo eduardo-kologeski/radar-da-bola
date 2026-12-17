@@ -50,7 +50,12 @@ def phonemizer():
     return convert
 
 
-def render(speed=0.92):
+def render(speed=0.92, *, scenes_input=None, output=OUT, pronunciations=None, pause_ms=200):
+    if not .7 <= speed <= 1.3 or not 0 <= pause_ms <= 1500:
+        raise ValueError("Velocidade ou pausa fora do intervalo")
+    source = scenes_input if scenes_input is not None else [
+        (str(i), str(i), line) for i, line in enumerate(LINES)]
+    pronunciations = pronunciations or {}
     session = engine()
     convert = phonemizer()
     vocab = json.loads((MODELS/"voice.json").read_text(encoding="utf8"))["vocab"]
@@ -59,8 +64,8 @@ def render(speed=0.92):
     pcm = [np.zeros(6000)]
     script = {"version":1,"scenes":[]}
     words = []
-    for index, line in enumerate(LINES):
-        script["scenes"].append([str(index), str(index), line])
+    for index, (template, title, line) in enumerate(source):
+        script["scenes"].append([template, title, line])
         text = ""
         offsets = []
         for word in line.split():
@@ -71,14 +76,20 @@ def render(speed=0.92):
             ipa = {"e":"i", "o":"ʊ", "a":"a", "os":"ʊs", "um":"ũ", "por":"poɾ",
                    "que":"ki", "de":"ʤi", "pro":"pɾʊ", "pra":"pɾa",
                    "jailson":"ʒˈaɪwsõ", "lanús":"lanˈus"}.get(raw.lower(), convert(raw.lower()))
-            ipa = ipa.replace("ũ", "ũ").replace("õ", "õ")
+            ipa = pronunciations.get(raw.casefold(), ipa).replace("ũ", "ũ").replace("õ", "õ")
+            if not any(ch in vocab and ch != " " for ch in ipa):
+                raise ValueError(f"Pronúncia inválida na cena {index+1}")
             text += "".join(ch for ch in ipa if ch in vocab) + word[len(raw):]
+        if len(text) > min(510,len(voices)-1):
+            raise ValueError(f"Cena {index+1} longa demais para o modelo")
         ids = [0]+[vocab[ch] for ch in text]+[0]
         audio, bounds = session.run(None, {"input_ids": np.array([ids],np.int64),
             "style": voices[len(text)].reshape(1,-1), "speed": np.array([speed],np.float32)})
         audio = audio.ravel()
         bounds = bounds.ravel()
-        print(index, len(audio)/rate, bounds[-1], text, flush=True)
+        print(index, len(audio)/rate, flush=True)
+        if not np.isfinite(audio).all() or np.max(np.abs(audio)) < 1e-6:
+            raise ValueError(f"Áudio inválido na cena {index+1}")
         if len(bounds) != len(ids) or abs(len(audio)-600*bounds[-1])>600:
             raise ValueError("Durações incompatíveis")
         audio[:240] *= np.linspace(0,1,240)
@@ -87,15 +98,15 @@ def render(speed=0.92):
         for word, a, b in zip(line.split(),offsets,offsets[1:]+[len(ids)-1]):
             words.append(dict(text=word,start=base+float(bounds[a-1])/40,
                               end=base+float(bounds[b-1])/40))
-        pcm.extend([audio,np.zeros(4800)])
+        pcm.extend([audio,np.zeros(round(rate*pause_ms/1000))])
     pcm.append(np.zeros(14000))
     sound = np.concatenate(pcm)
     duration = len(sound)/rate
     print("seconds", duration)
     scenes = timeline(script,words,duration)
-    OUT.mkdir(parents=True, exist_ok=True)
-    (OUT/"scenes.json").write_text(json.dumps(scenes),encoding="utf8")
-    with wave.open(str(OUT/"voice.wav"),"wb") as dest:
+    output.mkdir(parents=True, exist_ok=True)
+    (output/"scenes.json").write_text(json.dumps(scenes),encoding="utf8")
+    with wave.open(str(output/"voice.wav"),"wb") as dest:
         dest.setparams((1,2,rate,0,"NONE",""))
         dest.writeframes((sound*26000/np.max(np.abs(sound))).astype("<i2").tobytes())
 

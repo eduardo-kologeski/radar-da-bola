@@ -63,3 +63,13 @@ Após uma nova verificação positiva, escolha Planejar vídeo. POST /api/v1/art
 O contrato v1 usa duas chamadas ao Ollama. O roteirista escolhe o enfoque. O backend compõe a narração em português com os números validados e frases controladas. O diretor escolhe identificadores de backend/catalog.json conforme o papel de cada cena. O backend rejeita campos inesperados, opções fora do catálogo e duração incompatível. A resposta traz seis cenas, versão, texto, destaque e duração estimada a 2,2 palavras por segundo. Ainda não gera o MP4 nem substitui a medição da voz. Os planos são transitórios.
 
 Para a integração local defina RADAR_TEST_DATABASE apontando para uma base PostgreSQL descartável radar_tests, RADAR_TEST_STORY=1 e execute dotnet test tests com Ollama local e gemma3:1b. O cenário insere duas notícias de teste em uma transação revertida, consulta o OpenFootball, gera o plano no modelo real e injeta uma terceira notícia contraditória para verificar o bloqueio. O modelo e a consulta externa não são requisitos da CI normal.
+
+## Narração local de um plano
+
+Etapa experimental da issue #9. Use o ambiente e os modelos descritos no [guia do segundo corte](worker/examples/README.md). Salve a resposta atual de POST /api/v1/articles/{id}/storyboard em storage/plano.json. Trabalhe apenas com planos locais de confiança. O comando não autentica arquivos nem refaz a apuração.
+
+```powershell
+.venv/Scripts/python worker/narrate.py storage/plano.json --options storage/voz.json
+```
+
+O arquivo opcional storage/voz.json aceita, por exemplo, {"speed":0.95,"pause_ms":260,"pronunciations":{"Grêmio":"ɡrˈemjʊ"}}. Use velocidade de 0,7 a 1,3 e pausas de 0 a 1500 ms. O mapa contém pronúncias por palavra em IPA. A voz é pm_alex. Cada execução bem-sucedida grava voice.wav e scenes.json em um novo diretório de storage/narrations. Corrija falhas e repita o comando sem substituir resultados anteriores. Ainda não há acionamento automático da voz pelo painel.
