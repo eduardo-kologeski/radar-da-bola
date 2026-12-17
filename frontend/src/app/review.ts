@@ -1,3 +1,4 @@
+import {Voice} from './voice';
 import {Component,input,signal} from '@angular/core';
 import {DatePipe} from '@angular/common';
 
@@ -21,7 +22,7 @@ interface Report {
 
 @Component({
   selector:'app-review',
-  imports:[DatePipe],
+  imports:[DatePipe, Voice],
   template:`
     <button [disabled]="busy()" (click)="load(true)">Verificar resultado</button>
     <button [disabled]="busy()" (click)="load(false)">Histórico</button>
@@ -30,6 +31,7 @@ interface Report {
       <button [disabled]="busy()" (click)="generate()">Planejar vídeo</button>
     }
     @if (plan(); as result) {
+      <app-voice [articleId]="articleId()" [key]="key()" [scenes]="result.scenes" />
       <h3>Roteiro e cenas</h3>
       <small>{{result.model}} • {{result.promptVersion}} • tempos estimados</small>
       @for (scene of result.scenes; track $index) {

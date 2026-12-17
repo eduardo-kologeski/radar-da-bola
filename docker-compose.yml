@@ -13,6 +13,9 @@ services:
       retries: 15
   worker:
     build: ./worker
+    volumes:
+      - ./models:/models:ro
+      - voice:/storage
   api:
     build: .
     environment:
@@ -28,3 +31,4 @@ services:
       - "127.0.0.1:5080:8080"
 volumes:
   radar:
+  voice:

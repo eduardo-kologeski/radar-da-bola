@@ -64,6 +64,13 @@ public class PlannerTests
         var scenes=Planner.Direct(lines,catalog,choices);
         Assert.Equal(6,scenes.Length);
         Assert.Contains("Clube Azul",scenes[1].Narration);
+        var voice=new VoiceRequest(scenes,.92,200,null);
+        Assert.True(Narration.Valid(Review,voice,catalog));
+        Assert.False(Narration.Valid(Review,voice with {Speed=2},catalog));
+        Assert.False(Narration.Valid(Review with {Confirmed=false},voice,catalog));
+        var tampered=scenes.ToArray();
+        tampered[0]=tampered[0] with { Narration="Texto não aprovado" };
+        Assert.False(Narration.Valid(Review,voice with {Scenes=tampered},catalog));
         choices["s0"]="score";
         Assert.Throws<InvalidDataException>(()=>Planner.Direct(lines,catalog,choices));
         Assert.Throws<InvalidDataException>(()=>Planner.Write(Review with {Confirmed=false},"forma"));

@@ -72,4 +72,14 @@ Etapa experimental da issue #9. Use o ambiente e os modelos descritos no [guia d
 .venv/Scripts/python worker/narrate.py storage/plano.json --options storage/voz.json
 ```
 
-O arquivo opcional storage/voz.json aceita, por exemplo, {"speed":0.95,"pause_ms":260,"pronunciations":{"Grêmio":"ɡrˈemjʊ"}}. Use velocidade de 0,7 a 1,3 e pausas de 0 a 1500 ms. O mapa contém pronúncias por palavra em IPA. A voz é pm_alex. Cada execução bem-sucedida grava voice.wav e scenes.json em um novo diretório de storage/narrations. Corrija falhas e repita o comando sem substituir resultados anteriores. Ainda não há acionamento automático da voz pelo painel.
+O arquivo opcional storage/voz.json aceita, por exemplo, {"speed":0.95,"pause_ms":260,"pronunciations":{"Grêmio":"ɡrˈemjʊ"}}. Use velocidade de 0,7 a 1,3 e pausas de 0 a 1500 ms. O mapa contém pronúncias por palavra em IPA. A voz é pm_alex. Cada execução bem-sucedida grava voice.wav e scenes.json em um novo diretório de storage/narrations. Corrija falhas e repita o comando sem substituir resultados anteriores. Para acionar pelo painel, siga as instruções abaixo.
+
+## Voz pelo painel
+
+Use os pesos locais descritos no guia do segundo corte. Com Python 3.11 na raiz, execute python worker/report_models.py para baixar ou verificar os pesos. A pasta models é montada somente para leitura no worker. Execute docker compose up -d --build e abra o painel em http://127.0.0.1:5080. O modelo local do Ollama precisa estar disponível para o planejamento.
+
+Em Notícias, verifique o resultado e escolha Planejar vídeo. Após a geração, ajuste velocidade, pausas e substituições fonéticas. Clique em Gerar narração. A API reavalia as fontes e compara o roteiro com as versões permitidas, sem confiar em um sinal de aprovação do navegador. O worker usa CPU e a voz pm_alex. Não é necessário manter a conexão HTTP aberta durante a síntese. O painel consulta o estado a cada três segundos e disponibiliza o WAV quando validado.
+
+POST /api/v1/articles/{id}/voice recebe scenes, speed, pauseMs e pronunciations. GET /api/v1/voice/{job} consulta o estado. Os sufixos /audio e /timeline dão acesso autenticado ao WAV e aos tempos. Cada combinação de roteiro e parâmetros tem um identificador. Repetir o pedido reutiliza a saída ou reinicia uma falha. Há um trabalho por vez, timeout de 15 minutos e reserva mínima de 256 MiB antes da execução. As saídas ficam no volume Docker voice. Não há limpeza automática ou retomada no meio de uma cena. O worker é interno e não deve ser publicado.
+
+Para verificar a integração local com os modelos reais, execute pwsh -File tests/voice_integration.ps1 após compilar as imagens padrão com docker compose build. O teste usa a porta local 5081, uma base em memória, duas matérias controladas e consulta o OpenFootball. As imagens já precisam existir. O projeto de teste é removido ao final. A CI convencional usa testes sem inferência pesada.
