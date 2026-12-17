@@ -1,0 +1,72 @@
+[
+  {
+    "id": "top-five",
+    "role": "classificação",
+    "version": 1,
+    "minSeconds": 5,
+    "maxSeconds": 12,
+    "name": "Cinco primeiros até o dia da partida",
+    "animation": "slide",
+    "accent": "#ffdb57"
+  },
+  {
+    "id": "headline",
+    "role": "abertura",
+    "version": 1,
+    "minSeconds": 2,
+    "maxSeconds": 35,
+    "name": "Manchete",
+    "animation": "slide",
+    "accent": "#53efa4"
+  },
+  {
+    "id": "score",
+    "role": "placar",
+    "version": 1,
+    "minSeconds": 2,
+    "maxSeconds": 35,
+    "name": "Placar",
+    "animation": "zoom",
+    "accent": "#ffdb57"
+  },
+  {
+    "id": "form",
+    "role": "retrospecto",
+    "version": 1,
+    "minSeconds": 2,
+    "maxSeconds": 35,
+    "name": "Gols da partida",
+    "animation": "fade",
+    "accent": "#58c9ff"
+  },
+  {
+    "id": "compare",
+    "role": "retrospecto",
+    "version": 1,
+    "minSeconds": 2,
+    "maxSeconds": 35,
+    "name": "Comparação de gols",
+    "animation": "slide",
+    "accent": "#53efa4"
+  },
+  {
+    "id": "comment",
+    "role": "análise",
+    "version": 1,
+    "minSeconds": 2,
+    "maxSeconds": 35,
+    "name": "Leitura do resultado",
+    "animation": "zoom",
+    "accent": "#ffdb57"
+  },
+  {
+    "id": "question",
+    "role": "encerramento",
+    "version": 1,
+    "minSeconds": 2,
+    "maxSeconds": 35,
+    "name": "Pergunta ao público",
+    "animation": "fade",
+    "accent": "#58c9ff"
+  }
+]

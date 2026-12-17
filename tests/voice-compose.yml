@@ -1,0 +1,26 @@
+# Local integration only. Use the images built by docker compose build at the repository root.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: radar
+    tmpfs: /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD","pg_isready","-U","postgres","-d","radar"]
+      interval: 3s
+      retries: 30
+  worker:
+    image: ${VOICE_WORKER_IMAGE:?}
+    volumes:
+      - ../models:/models:ro
+  api:
+    image: ${VOICE_API_IMAGE:?}
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:5081:8080"

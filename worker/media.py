@@ -1,7 +1,10 @@
 import json
 import subprocess
 import sys
-from http.server import BaseHTTPRequestHandler, HTTPServer
+import shutil
+import voice_jobs
+import film_jobs
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 
@@ -22,7 +25,50 @@ def validate(probe: dict) -> list[str]:
 
 
 class Status(BaseHTTPRequestHandler):
+    def reply(self, code: int, data: dict) -> None:
+        raw = json.dumps(data).encode()
+        self.send_response(code)
+        self.send_header("Content-Type","application/json")
+        self.send_header("Content-Length",str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def do_POST(self) -> None:
+        if self.path not in ("/v1/voice","/v1/films"):
+            return self.send_error(404)
+        try:
+            length = int(self.headers.get("Content-Length","0"))
+            if not 0 < length <= 131072:
+                return self.send_error(413)
+            self.connection.settimeout(15)
+            jobs = film_jobs if self.path == "/v1/films" else voice_jobs
+            self.reply(*jobs.start(json.loads(self.rfile.read(length))))
+        except (ValueError, RecursionError):
+            self.reply(400, {"state":"invalid"})
+
     def do_GET(self) -> None:
+        film = film_jobs.ROUTE.fullmatch(self.path)
+        route = film or voice_jobs.ROUTE.fullmatch(self.path)
+        if route:
+            job, kind = route.groups()
+            if kind is None:
+                return self.reply(*(film_jobs if film else voice_jobs).status(job))
+            if film:
+                path, mime = film_jobs.ROOT / job / "video.mp4", "video/mp4"
+            else:
+                name, mime = voice_jobs.FILES[kind]
+                path = voice_jobs.ROOT / job / name
+            if not path.is_file():
+                return self.send_error(404)
+            if film and not film_jobs.licensed(path.parent,job):
+                return self.send_error(403)
+            with path.open("rb") as src:
+                self.send_response(200)
+                self.send_header("Content-Type",mime)
+                self.send_header("Content-Length",str(path.stat().st_size))
+                self.end_headers()
+                shutil.copyfileobj(src,self.wfile)
+            return
         if self.path != "/v1/health":
             return self.send_error(404)
         try:
@@ -38,7 +84,7 @@ class Status(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     if len(sys.argv) == 1:
-        HTTPServer(("0.0.0.0", 8000), Status).serve_forever()
+        ThreadingHTTPServer(("0.0.0.0", 8000), Status).serve_forever()
     else:
         path = Path(sys.argv[1]).resolve(strict=True)
         if not path.is_file() or path.suffix.lower() != ".mp4":

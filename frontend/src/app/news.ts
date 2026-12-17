@@ -1,3 +1,5 @@
+import {Productions} from './productions';
+import {Review} from './review';
 import {Component, input, signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {DatePipe} from '@angular/common';
@@ -14,8 +16,9 @@ interface Article {
 
 @Component({
   selector: 'app-news',
-  imports: [FormsModule, DatePipe],
+  imports: [FormsModule, DatePipe, Review, Productions],
   template: `
+    <app-productions #queue [key]="key()" />
     <h2>Notícias</h2>
     <form (ngSubmit)="load('url')">
       <label>Fonte ativa
@@ -43,6 +46,8 @@ interface Article {
           {{classifying() === article.id ? 'Analisando…' : 'Classificar com IA local'}}
         </button></p>
         <p role="status">{{categories()[article.id]}}</p>
+        <button type="button" [disabled]="queue.busy()" (click)="queue.start(article.id)">Produzir em segundo plano</button>
+        <app-review [articleId]="article.id" [key]="key()" />
       </details>
     }
   `,

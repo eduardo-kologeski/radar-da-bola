@@ -13,8 +13,13 @@ services:
       retries: 15
   worker:
     build: ./worker
+    volumes:
+      - ./models:/models:ro
+      - voice:/storage
   api:
     build: .
+    volumes:
+      - ./backend/catalog.json:/app/catalog.json:ro
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?configure .env}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma3:1b}
@@ -28,3 +33,4 @@ services:
       - "127.0.0.1:5080:8080"
 volumes:
   radar:
+  voice:

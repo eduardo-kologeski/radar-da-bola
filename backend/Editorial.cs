@@ -4,8 +4,11 @@ using Microsoft.EntityFrameworkCore;
 
 public record Classification(string Category, string Model, string PromptVersion);
 
+public record ModelChoice(string Model,Dictionary<string,string> Values);
+
 public interface IEditorialModel
 {
+    Task<ModelChoice> Select(string instructions,object data,Dictionary<string,string[]> allowed,CancellationToken ct);
     Task<Classification> Classify(Article article, CancellationToken ct);
 }
 
@@ -26,31 +29,45 @@ public sealed class LocalEditorialModel(HttpClient client, IConfiguration config
     private sealed record Reply(bool Done, string? DoneReason, Message? Message);
     private sealed record Message(string? Content);
 
-    public static string ReadCategory(string json)
-    {
-        using var document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 3 });
-        var root = document.RootElement;
-        if (root.ValueKind != JsonValueKind.Object || root.EnumerateObject().Count() != 1 ||
-            !root.TryGetProperty("category", out var category) || category.ValueKind != JsonValueKind.String ||
-            !Categories.Contains(category.GetString())) throw new JsonException();
-        return category.GetString()!;
-    }
+    public static string ReadCategory(string json) =>
+        Validate(json,new Dictionary<string,string[]> {["category"]=Categories})["category"];
 
     public async Task<Classification> Classify(Article article, CancellationToken ct)
     {
-        var model = config["OLLAMA_MODEL"] ?? "gemma3:1b";
-        if (model.Contains("cloud",StringComparison.OrdinalIgnoreCase) || model.Length is 0 or > 120)
+        var content=article.Content ?? "";
+        var result=await Select(Instructions,new {title=article.Title,text=content[..Math.Min(2200,content.Length)]},
+            new Dictionary<string,string[]> {["category"]=Categories},ct);
+        return new(result.Values["category"],result.Model,Version);
+    }
+
+    public static Dictionary<string,string> Validate(string json, Dictionary<string,string[]> allowed)
+    {
+        using var doc=JsonDocument.Parse(json,new JsonDocumentOptions {MaxDepth=3});
+        if(doc.RootElement.ValueKind!=JsonValueKind.Object) throw new JsonException();
+        Dictionary<string,string> values=[];
+        foreach(var entry in doc.RootElement.EnumerateObject())
+        {
+            if(!allowed.TryGetValue(entry.Name,out var options) || entry.Value.ValueKind!=JsonValueKind.String ||
+                !options.Contains(entry.Value.GetString()) || !values.TryAdd(entry.Name,entry.Value.GetString()!))
+                throw new JsonException();
+        }
+        if(values.Count!=allowed.Count) throw new JsonException();
+        return values;
+    }
+
+    public async Task<ModelChoice> Select(string instructions,object data,Dictionary<string,string[]> allowed,CancellationToken ct)
+    {
+        var model=config["OLLAMA_MODEL"] ?? "gemma3:1b";
+        if(model.Contains("cloud",StringComparison.OrdinalIgnoreCase) || model.Length is 0 or >120)
             throw new InvalidDataException("Modelo local inválido");
-        var schema = new {
-            type = "object", required = new[] {"category"}, additionalProperties = false,
-            properties = new { category = new { type = "string", @enum = Categories } }
+        var schema=new {
+            type="object",required=allowed.Keys.ToArray(),additionalProperties=false,
+            properties=allowed.ToDictionary(pair=>pair.Key,pair=>new { type="string",@enum=pair.Value })
         };
-        var content = article.Content ?? "";
-        var input = JsonSerializer.Serialize(new { title = article.Title, text = content[..Math.Min(2200,content.Length)] });
-        var request = new {
-            model, stream = false, format = schema, keep_alive = "2m",
-            options = new { temperature = 0, num_ctx = 2048, num_predict = 64 },
-            messages = new[] { new { role="system", content=Instructions }, new { role="user", content=input } }
+        var request=new {
+            model,stream=false,format=schema,keep_alive="2m",
+            options=new {temperature=0,num_ctx=2048,num_predict=160},
+            messages=new[] { new {role="system",content=instructions}, new {role="user",content=JsonSerializer.Serialize(data)} }
         };
         if (!await Slot.WaitAsync(0,ct)) throw new ModelBusyException();
         try
@@ -61,7 +78,7 @@ public sealed class LocalEditorialModel(HttpClient client, IConfiguration config
                 new JsonSerializerOptions { PropertyNamingPolicy=JsonNamingPolicy.SnakeCaseLower },ct);
             if (result is not { Done:true, DoneReason:"stop", Message.Content: string json })
                 throw new JsonException();
-            return new(ReadCategory(json),model,Version);
+            return new(model,Validate(json,allowed));
         }
         finally { Slot.Release(); }
     }

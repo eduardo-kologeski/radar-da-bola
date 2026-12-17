@@ -48,6 +48,91 @@ A seção Brasileirão consulta GET /api/v1/football/serie-a/2025?round=38&throu
 
 A tabela inclui apenas partidas com placar final, data até o fim do dia selecionado e rodada até o limite informado. Inclui pontos, jogos, vitórias, empates, derrotas, gols pró, gols contra e saldo. A ordenação usa pontos, vitórias, saldo, gols marcados e nome. Não contempla punições, confronto direto ou critérios disciplinares. É uma reconstrução baseada nos dados disponíveis no momento da consulta, sujeita a correções posteriores. Consulte o indicador partial e não use um recorte de fim de dia para inferir a posição exata na hora da notícia. Para testar os dois anos com o serviço real defina RADAR_TEST_FOOTBALL=1 antes de dotnet test tests.
 
-## Conferência experimental de placares
+## Verificação de resultados da Série A
 
-GET /api/v1/articles/{id}/score-review trata somente manchetes explícitas no formato Time A 2 x 1 Time B publicadas no dia seguinte à partida, no horário de Brasília. Requer texto com identificação do Brasileirão e confronto único na base esportiva. O retorno separa referência, evidência, placar e comentário por regra. Uma correspondência não confirma outras informações do texto nem autoriza publicação. A apuração com múltiplas fontes independentes continua em desenvolvimento.
+Importe por URL as matérias de ao menos dois veículos ativos. O feed por si só não oferece texto suficiente. Em Notícias, abra uma matéria e use Verificar resultado. POST /api/v1/articles/{id}/reviews consulta as notícias já importadas e o OpenFootball, registra o parecer no PostgreSQL e devolve referências, motivo, fato, retrospecto e opinião. GET na mesma rota mostra os dez pareceres mais recentes. GET /api/v1/articles/{id}/score-review recalcula sem gravar.
+
+A versão br-score.v2 cobre placares explícitos e frases como “Grêmio venceu o Flamengo por 2 a 1” com identificação do Brasileirão no título ou corpo. Verifica jogos no dia da publicação ou na véspera, pelo horário de Brasília. Os dados são históricos, inclusive para as retrospectivas de 2025. A análise compara os pontos do jogo com até cinco partidas anteriores, com datas e rodadas menores.
+
+A confirmação exige duas origens e concordância com o resultado esportivo. Subdomínios e textos com sobreposição elevada de sequências de quatro palavras não contam como confirmações extras. Essa heurística não garante independência societária ou editorial. Uma divergência identificada bloqueia mesmo com maioria favorável. Formatos que o extrator não reconhece não contam como evidência. Não há aprovação automática de transferências, declarações, notícias inteiras ou direitos de mídia. Revise as referências antes da publicação.
+
+## Roteiro e planejamento
+
+Após uma nova verificação positiva, escolha Planejar vídeo. POST /api/v1/articles/{id}/storyboard refaz a apuração e devolve 409 com as evidências se uma fonte for desativada ou se surgir divergência. Histórico antigo não libera um vídeo.
+
+O contrato v1 usa duas chamadas ao Ollama. O roteirista escolhe o enfoque. O backend compõe a narração em português com os números validados e frases controladas. O diretor escolhe identificadores de backend/catalog.json conforme o papel de cada cena. O backend rejeita campos inesperados, opções fora do catálogo e duração incompatível. A resposta traz seis cenas, versão, texto, destaque e duração estimada a 2,2 palavras por segundo. Ainda não gera o MP4 nem substitui a medição da voz. Os planos são transitórios.
+
+Para a integração local defina RADAR_TEST_DATABASE apontando para uma base PostgreSQL descartável radar_tests, RADAR_TEST_STORY=1 e execute dotnet test tests com Ollama local e gemma3:1b. O cenário insere duas notícias de teste em uma transação revertida, consulta o OpenFootball, gera o plano no modelo real e injeta uma terceira notícia contraditória para verificar o bloqueio. O modelo e a consulta externa não são requisitos da CI normal.
+
+## Narração local de um plano
+
+Etapa experimental da issue #9. Use o ambiente e os modelos descritos no [guia do segundo corte](worker/examples/README.md). Salve a resposta atual de POST /api/v1/articles/{id}/storyboard em storage/plano.json. Trabalhe apenas com planos locais de confiança. O comando não autentica arquivos nem refaz a apuração.
+
+```powershell
+.venv/Scripts/python worker/narrate.py storage/plano.json --options storage/voz.json
+```
+
+O arquivo opcional storage/voz.json aceita, por exemplo, {"speed":0.95,"pause_ms":260,"pronunciations":{"Grêmio":"ɡrˈemjʊ"}}. Use velocidade de 0,7 a 1,3 e pausas de 0 a 1500 ms. O mapa contém pronúncias por palavra em IPA. A voz é pm_alex. Cada execução bem-sucedida grava voice.wav e scenes.json em um novo diretório de storage/narrations. Corrija falhas e repita o comando sem substituir resultados anteriores. Para acionar pelo painel, siga as instruções abaixo.
+
+## Voz pelo painel
+
+Use os pesos locais descritos no guia do segundo corte. Com Python 3.11 na raiz, execute python worker/report_models.py para baixar ou verificar os pesos. A pasta models é montada somente para leitura no worker. Execute docker compose up -d --build e abra o painel em http://127.0.0.1:5080. O modelo local do Ollama precisa estar disponível para o planejamento.
+
+Em Notícias, verifique o resultado e escolha Planejar vídeo. Após a geração, ajuste velocidade, pausas e substituições fonéticas. Clique em Gerar narração. A API reavalia as fontes e compara o roteiro com as versões permitidas, sem confiar em um sinal de aprovação do navegador. O worker usa CPU e a voz pm_alex. Não é necessário manter a conexão HTTP aberta durante a síntese. O painel consulta o estado a cada três segundos e disponibiliza o WAV quando validado.
+
+POST /api/v1/articles/{id}/voice recebe scenes, speed, pauseMs e pronunciations. GET /api/v1/voice/{job} consulta o estado. Os sufixos /audio e /timeline dão acesso autenticado ao WAV e aos tempos. Cada combinação de roteiro e parâmetros tem um identificador. Repetir o pedido reutiliza a saída ou reinicia uma falha. Há um trabalho por vez, timeout de 15 minutos e reserva mínima de 256 MiB antes da execução. As saídas ficam no volume Docker voice. Não há limpeza automática ou retomada no meio de uma cena. O worker é interno e não deve ser publicado.
+
+Para verificar a integração local com os modelos reais, execute pwsh -File tests/voice_integration.ps1 após compilar as imagens padrão com docker compose build. O teste usa a porta local 5081, uma base em memória, duas matérias controladas e consulta o OpenFootball. As imagens já precisam existir. O projeto de teste é removido ao final. A CI convencional usa testes sem inferência pesada.
+
+## Legendas sincronizadas
+
+O player de voz destaca a palavra ativa pelo relógio real do áudio, inclusive ao avançar ou voltar. A prévia agrupa até três palavras por cena e respeita as lacunas dos timestamps de síntese. O botão Baixar legendas exporta WebVTT com destaque em negrito. A aparência do destaque depende do player que abrir o VTT. O arquivo acompanha o WAV e não contém imagens. A validação dos tempos verifica a ordem das palavras e sua correspondência com o texto. Ela não mede a qualidade da pronúncia.
+
+## Composições no painel
+
+Em Brasileirão, consulte uma data com jogos, abra Prévia dos templates e escolha uma partida. A visualização 9:16 do navegador usa apenas resultados reais do recorte. Para comparar gols, escolha uma composição de retrospecto. A prévia usa dados da partida selecionada e não substitui a renderização final de uma cena.
+
+O Compose monta backend/catalog.json em modo de leitura. GET /api/v1/templates, o planejamento e a validação do roteiro leem o arquivo atualizado a cada consulta. Acrescente uma variante ao array e clique em Atualizar catálogo. Use, por exemplo, {"id":"placar-ouro","name":"Placar ouro","role":"placar","version":1,"minSeconds":2,"maxSeconds":35,"animation":"zoom","accent":"#ffda49"}. O id precisa ser único. As animações permitidas são slide, zoom e fade. O campo accent aceita seis dígitos hexadecimais com #. O sistema suporta novas variantes dos papéis existentes. Desenhos inteiramente novos exigem implementação do respectivo renderizador. O catálogo não executa código nem permite URLs de recursos.
+
+### Exportação isolada
+
+Na prévia da Série A, Gerar prévia MP4 solicita uma composição silenciosa em 1080 × 1920 a 30 fps. O servidor exige correspondência exata entre a partida enviada e a base consultada. A variante top-five calcula a tabela até a rodada e a data da partida e mostra os cinco primeiros com jogos, saldo e pontos. Dados parciais são identificados na imagem. A prévia rápida da tabela no navegador é descritiva. Consulte o MP4 para ver os números animados.
+
+POST /api/v1/templates/preview recebe templateId, version e game. Consulte GET /api/v1/films/{job} para ver progresso e acrescente /mp4 para baixar o resultado autenticado. O worker confere o arquivo com FFprobe antes de liberá-lo e armazena o MP4 e o manifesto no volume local. O perfil de prévia não exige áudio nem a duração de um vídeo completo.
+
+### Áudio de reportagem
+
+O mixer do worker permite apenas off ou beethoven-9 (tema do quarto movimento da Nona Sinfonia de Beethoven, edição Schott de 1826 em domínio público, adaptação sintetizada localmente). Não usa gravações externas. Os efeitos opcionais usam ruído filtrado. O sinal da voz controla a redução de trilha, com ganho de 0,24 durante a fala e recuperação gradual. Teste com .venv/Scripts/python worker/sound_check.py.
+
+### Vídeo completo a partir da voz
+
+Em Notícias, verifique a matéria, planeje o vídeo e gere a voz. Confira o tempo apresentado. Escolha a trilha (Beethoven ou sem música) e os efeitos, depois use Renderizar vídeo completo. O painel exibe o progresso, toca o MP4 e oferece o download. Use uma velocidade de voz menor se precisar aumentar a duração. Fora do intervalo preferido de 65 a 90 segundos o painel exibe um aviso e conserva a duração real. Cada cena precisa respeitar os limites do respectivo template.
+
+POST /api/v1/articles/{id}/films recebe voice (as mesmas configurações e cenas da síntese), voiceId, track e effects. A API reavalia a notícia, confirma o roteiro e resolve as versões do catálogo. O worker exige o mesmo identificador calculado para a síntese e confere o WAV, cada palavra e os intervalos reais. A saída de 1080 × 1920 a 30 fps usa H.264 e AAC. O FFprobe verifica codecs, tamanho e duração antes da liberação. O worker registra a origem dos dados, configurações da renderização e créditos no volume privado. Não compartilhe esse volume. O progresso e o resultado final usam as rotas de vídeo descritas acima.
+
+Para o teste completo local, compile as imagens com docker compose build, inicie o Ollama e habilite RADAR_TEST_FILM=1 antes de executar pwsh -File tests/voice_integration.ps1. Os artefatos do teste ficam em storage/film-test-* e utilizam matérias controladas. Não representam uma produção aprovada para publicação.
+
+## Produção em segundo plano
+
+No painel de Notícias, abra uma matéria já importada e escolha Produzir em segundo plano. O processamento usa PostgreSQL e [Hangfire Core](https://www.hangfire.io/licenses/) com [Hangfire.PostgreSql](https://github.com/hangfire-postgres/Hangfire.PostgreSql), sem painel Hangfire exposto, serviço pago ou Redis. A fila inicia na notícia importada, revalida evidências, planeja o roteiro, solicita voz e MP4 ao worker e verifica o resultado. As opções padrão são Alex a 0,85, pausas de 240 ms, trilha de Beethoven e efeitos. Para outras configurações use o modo por etapas.
+
+Fechar a aba não cancela o trabalho. A execução requer o Docker Desktop e o Ollama local. A API mantém uma produção por notícia. Uma nova solicitação devolve a produção existente. Há um consumidor por instância, recuperação periódica de tarefas pendentes e retentativas após falhas transitórias. Após três falhas, Retomar repete a etapa interrompida. Uma rejeição exige nova verificação. Artefatos ausentes no worker podem exigir nova síntese. Os resultados intermediários e eventos são persistidos no PostgreSQL, os arquivos no volume do worker. Preserve os dois volumes. Não há publicação automática.
+
+Rotas autenticadas
+
+- POST /api/v1/articles/{id}/production inicia ou consulta a produção da notícia.
+- GET /api/v1/productions lista os 100 trabalhos mais recentemente atualizados.
+- GET /api/v1/productions/{id} mostra etapas, falhas, referências, análise e roteiro.
+- POST /api/v1/productions/{id}/retry retoma uma falha ou reabre uma rejeição para nova análise.
+
+Para testar recuperação em ambiente descartável, defina RADAR_TEST_PRODUCTION=1 e rode pwsh -File tests/voice_integration.ps1 depois de docker compose build. A prova reinicia a API do projeto temporário, interrompe o worker desse projeto, aguarda as tentativas e verifica se o identificador da voz e o plano sobrevivem à retomada. Não use serviços de produção no lugar desse ambiente.
+
+### Acompanhamento
+
+O painel de Produção mostra os 100 trabalhos mais recentes e permite filtrar por andamento, pronto, bloqueado ou falha. Os percentuais de voz indicam a etapa. Na renderização o percentual é atualizado pelo número de quadros processados no worker. Abra Ver etapas para conferir os horários, as referências, a leitura esportiva e o roteiro. Em um trabalho pronto, use Assistir para carregar o vídeo e baixar o MP4. Pronto para avaliação não implica aprovação editorial.
+
+### Qualidade na fila de produção
+
+Em "Ver etapas", a API apresenta a avaliação salva em `quality`. Cada critério vale 20 pontos e todos são obrigatórios para liberar a produção. A fila verifica referências corroborantes, consistência do placar e retrospecto, manifesto e créditos de áudio, perfil audiovisual e coincidências de 12 palavras consecutivas com as matérias corroborantes. Uma interrupção por falta de evidência antes da avaliação completa registra zero e o motivo. Produções anteriores à migração podem não ter nota.
+
+O worker confere o identificador do manifesto, a origem esportiva e, para vídeos narrados, os domínios e créditos antes de servir o MP4. A nota completa se aplica à fila, não às prévias ou exportações manuais. A comparação textual não detecta paráfrases. A nota não certifica direitos de terceiros nem substitui a revisão de voz, imagens e conteúdo pelo responsável editorial.
