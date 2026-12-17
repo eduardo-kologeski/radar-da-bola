@@ -126,3 +126,7 @@ Rotas autenticadas
 - POST /api/v1/productions/{id}/retry retoma uma falha ou reabre uma rejeição para nova análise.
 
 Para testar recuperação em ambiente descartável, defina RADAR_TEST_PRODUCTION=1 e rode pwsh -File tests/voice_integration.ps1 depois de docker compose build. A prova reinicia a API do projeto temporário, interrompe o worker desse projeto, aguarda as tentativas e verifica se o identificador da voz e o plano sobrevivem à retomada. Não use serviços de produção no lugar desse ambiente.
+
+### Acompanhamento
+
+O painel de Produção mostra os 100 trabalhos mais recentes e permite filtrar por andamento, pronto, bloqueado ou falha. Os percentuais de voz indicam a etapa. Na renderização o percentual é atualizado pelo número de quadros processados no worker. Abra Ver etapas para conferir os horários, as referências, a leitura esportiva e o roteiro. Em um trabalho pronto, use Assistir para carregar o vídeo e baixar o MP4. Pronto para avaliação não implica aprovação editorial.
