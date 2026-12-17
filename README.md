@@ -99,3 +99,7 @@ O Compose monta backend/catalog.json em modo de leitura. GET /api/v1/templates, 
 Na prévia da Série A, Gerar prévia MP4 solicita uma composição silenciosa em 1080 × 1920 a 30 fps. O servidor exige correspondência exata entre a partida enviada e a base consultada. A variante top-five calcula a tabela até a rodada e a data da partida e mostra os cinco primeiros com jogos, saldo e pontos. Dados parciais são identificados na imagem. A prévia rápida da tabela no navegador é descritiva. Consulte o MP4 para ver os números animados.
 
 POST /api/v1/templates/preview recebe templateId, version e game. Consulte GET /api/v1/films/{job} para ver progresso e acrescente /mp4 para baixar o resultado autenticado. O worker confere o arquivo com FFprobe antes de liberá-lo e armazena o MP4 e o manifesto no volume local. O perfil de prévia não exige áudio nem a duração de um vídeo completo.
+
+### Áudio de reportagem
+
+O mixer do worker permite apenas off ou beethoven-9 (tema do quarto movimento da Nona Sinfonia de Beethoven, edição Schott de 1826 em domínio público, adaptação sintetizada localmente). Não usa gravações externas. Os efeitos opcionais usam ruído filtrado. O sinal da voz controla a redução de trilha, com ganho de 0,24 durante a fala e recuperação gradual. Teste com .venv/Scripts/python worker/sound_check.py.

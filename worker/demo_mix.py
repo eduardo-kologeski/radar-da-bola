@@ -4,11 +4,8 @@ from pathlib import Path
 import numpy as np
 
 
-def mix(out: Path, scenes: list) -> None:
-    with wave.open(str(out / "voice.wav")) as src:
-        sr = src.getframerate()
-        speech = np.frombuffer(src.readframes(src.getnframes()), "<i2").astype(float)
-    track = np.zeros_like(speech)
+def theme(sr: int, samples: int) -> np.ndarray:
+    track = np.zeros(samples,dtype=float)
     # Two phrases from the public-domain Freude theme. Units are eighth notes.
     a = [64,64,65,67,67,65,64,62,60,60,62,64]
     notes = (a + [64,62,62] + a + [62,60,60])
@@ -23,6 +20,14 @@ def mix(out: Path, scenes: list) -> None:
             segment += (np.sin(phase)+.28*np.sin(phase*2))*np.exp(-4*t)*np.minimum(1,t*80)
             segment *= np.minimum(1, (n/sr-t)*40)
             pos += n
+    return track
+
+
+def mix(out: Path, scenes: list) -> None:
+    with wave.open(str(out / "voice.wav")) as src:
+        sr = src.getframerate()
+        speech = np.frombuffer(src.readframes(src.getnframes()), "<i2").astype(float)
+    track = theme(sr,len(speech))
     track *= 780
     rng = np.random.default_rng(2017)
     for scene in scenes:
