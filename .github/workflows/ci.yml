@@ -28,7 +28,11 @@ jobs:
       - run: docker compose up -d --build
       - name: Smoke test
         run: |
-          curl -fsS --retry 10 --retry-connrefused http://127.0.0.1:5080/ | grep app-root
+          curl -fsS --retry 20 --retry-all-errors --retry-delay 2 --max-time 5 http://127.0.0.1:5080/ -o /tmp/index.html
+          grep -q app-root /tmp/index.html
+          test "$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:5080/api/v1/status)" = 401
           curl -fsS -H "Authorization: Bearer $ADMIN_TOKEN" http://127.0.0.1:5080/api/v1/status | jq -e '.database and .worker'
+      - if: failure()
+        run: docker compose logs --tail 40
       - if: always()
         run: docker compose down
