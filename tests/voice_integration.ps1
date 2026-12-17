@@ -27,8 +27,15 @@ INSERT INTO "Articles" ("SourceId","Origin","Url","Title","Content","Published",
 (2,'https://example.org/feed','https://example.org/game','Flamengo venceu por 1 a 0 o Ceará','Resultado da partida no Campeonato Brasileiro.','2025-12-04T10:00:00Z',NOW());
 "@ | docker @compose exec -T db psql -v ON_ERROR_STOP=1 -U postgres radar
     if ($LASTEXITCODE) { throw 'Falha ao preparar dados.' }
-    python tests/voice_integration.py
+    if ($env:RADAR_TEST_PRODUCTION -eq "1") {
+        python tests/production_integration.py $project
+    } else {
+        python tests/voice_integration.py
+    }
     if ($LASTEXITCODE) { throw 'Integração falhou.' }
+} catch {
+    docker @compose logs --tail 12 api worker
+    throw
 } finally {
     docker @compose down
 }

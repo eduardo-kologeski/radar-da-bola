@@ -26,16 +26,21 @@ public static class Films
         {
             var catalog=Planner.Catalog(await File.ReadAllTextAsync(Path.Combine(env.ContentRootPath,"catalog.json"),ct));
             if(!Narration.Valid(review,request.Voice,catalog)) return Results.Conflict();
-            var templates=request.Voice.Scenes.Select(s=>catalog.Single(t=>t.Id==s.Template)).ToArray();
-            return await Submit(new {
-                version=1,game=review.Fact,templates,source=review.Evidence,review.Previous,
-                references=review.Sources.Where(s=>s.Status=="corrobora").Select(s=>s.Url).OrderBy(u=>u),
-                voice=Narration.Payload(request.Voice),request.VoiceId,request.Track,request.Effects
-            },factory,ct);
+            return await Submit(Payload(request,review,catalog),factory,ct);
         }
         catch(OperationCanceledException) when(!ct.IsCancellationRequested) { return Results.StatusCode(504); }
         catch(Exception ex) when(ex is IOException or InvalidDataException or JsonException or HttpRequestException)
         { return Results.StatusCode(502); }
+    }
+
+    public static object Payload(FilmRequest request,Report review,Template[] catalog)
+    {
+            var templates=request.Voice.Scenes.Select(s=>catalog.Single(t=>t.Id==s.Template)).ToArray();
+            return new {
+                version=1,game=review.Fact,templates,source=review.Evidence,review.Previous,
+                references=review.Sources.Where(s=>s.Status=="corrobora").Select(s=>s.Url).OrderBy(u=>u),
+                voice=Narration.Payload(request.Voice),request.VoiceId,request.Track,request.Effects
+            };
     }
 
     public static Template? Resolve(PreviewRequest request, Template[] catalog, SeasonData season)

@@ -111,3 +111,18 @@ Em Notícias, verifique a matéria, planeje o vídeo e gere a voz. Confira o tem
 POST /api/v1/articles/{id}/films recebe voice (as mesmas configurações e cenas da síntese), voiceId, track e effects. A API reavalia a notícia, confirma o roteiro e resolve as versões do catálogo. O worker exige o mesmo identificador calculado para a síntese e confere o WAV, cada palavra e os intervalos reais. A saída de 1080 × 1920 a 30 fps usa H.264 e AAC. O FFprobe verifica codecs, tamanho e duração antes da liberação. O worker registra a origem dos dados, configurações da renderização e créditos no volume privado. Não compartilhe esse volume. O progresso e o resultado final usam as rotas de vídeo descritas acima.
 
 Para o teste completo local, compile as imagens com docker compose build, inicie o Ollama e habilite RADAR_TEST_FILM=1 antes de executar pwsh -File tests/voice_integration.ps1. Os artefatos do teste ficam em storage/film-test-* e utilizam matérias controladas. Não representam uma produção aprovada para publicação.
+
+## Produção em segundo plano
+
+No painel de Notícias, abra uma matéria já importada e escolha Produzir em segundo plano. O processamento usa PostgreSQL e [Hangfire Core](https://www.hangfire.io/licenses/) com [Hangfire.PostgreSql](https://github.com/hangfire-postgres/Hangfire.PostgreSql), sem painel Hangfire exposto, serviço pago ou Redis. A fila inicia na notícia importada, revalida evidências, planeja o roteiro, solicita voz e MP4 ao worker e verifica o resultado. As opções padrão são Alex a 0,85, pausas de 240 ms, trilha de Beethoven e efeitos. Para outras configurações use o modo por etapas.
+
+Fechar a aba não cancela o trabalho. A execução requer o Docker Desktop e o Ollama local. A API mantém uma produção por notícia. Uma nova solicitação devolve a produção existente. Há um consumidor por instância, recuperação periódica de tarefas pendentes e retentativas após falhas transitórias. Após três falhas, Retomar repete a etapa interrompida. Uma rejeição exige nova verificação. Artefatos ausentes no worker podem exigir nova síntese. Os resultados intermediários e eventos são persistidos no PostgreSQL, os arquivos no volume do worker. Preserve os dois volumes. Não há publicação automática.
+
+Rotas autenticadas
+
+- POST /api/v1/articles/{id}/production inicia ou consulta a produção da notícia.
+- GET /api/v1/productions lista os 100 trabalhos mais recentemente atualizados.
+- GET /api/v1/productions/{id} mostra etapas, falhas, referências, análise e roteiro.
+- POST /api/v1/productions/{id}/retry retoma uma falha ou reabre uma rejeição para nova análise.
+
+Para testar recuperação em ambiente descartável, defina RADAR_TEST_PRODUCTION=1 e rode pwsh -File tests/voice_integration.ps1 depois de docker compose build. A prova reinicia a API do projeto temporário, interrompe o worker desse projeto, aguarda as tentativas e verifica se o identificador da voz e o plano sobrevivem à retomada. Não use serviços de produção no lugar desse ambiente.
