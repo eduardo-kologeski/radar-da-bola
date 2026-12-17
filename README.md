@@ -55,3 +55,11 @@ Importe por URL as matérias de ao menos dois veículos ativos. O feed por si s�
 A versão br-score.v2 cobre placares explícitos e frases como “Grêmio venceu o Flamengo por 2 a 1” com identificação do Brasileirão no título ou corpo. Verifica jogos no dia da publicação ou na véspera, pelo horário de Brasília. Os dados são históricos, inclusive para as retrospectivas de 2025. A análise compara os pontos do jogo com até cinco partidas anteriores, com datas e rodadas menores.
 
 A confirmação exige duas origens e concordância com o resultado esportivo. Subdomínios e textos com sobreposição elevada de sequências de quatro palavras não contam como confirmações extras. Essa heurística não garante independência societária ou editorial. Uma divergência identificada bloqueia mesmo com maioria favorável. Formatos que o extrator não reconhece não contam como evidência. Não há aprovação automática de transferências, declarações, notícias inteiras ou direitos de mídia. Revise as referências antes da publicação.
+
+## Roteiro e planejamento
+
+Após uma nova verificação positiva, escolha Planejar vídeo. POST /api/v1/articles/{id}/storyboard refaz a apuração e devolve 409 com as evidências se uma fonte for desativada ou se surgir divergência. Histórico antigo não libera um vídeo.
+
+O contrato v1 usa duas chamadas ao Ollama. O roteirista escolhe o enfoque. O backend compõe a narração em português com os números validados e frases controladas. O diretor escolhe identificadores de backend/catalog.json conforme o papel de cada cena. O backend rejeita campos inesperados, opções fora do catálogo e duração incompatível. A resposta traz seis cenas, versão, texto, destaque e duração estimada a 2,2 palavras por segundo. Ainda não gera o MP4 nem substitui a medição da voz. Os planos são transitórios.
+
+Para a integração local defina RADAR_TEST_DATABASE apontando para uma base PostgreSQL descartável radar_tests, RADAR_TEST_STORY=1 e execute dotnet test tests com Ollama local e gemma3:1b. O cenário insere duas notícias de teste em uma transação revertida, consulta o OpenFootball, gera o plano no modelo real e injeta uma terceira notícia contraditória para verificar o bloqueio. O modelo e a consulta externa não são requisitos da CI normal.

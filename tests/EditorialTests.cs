@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using System.Text.Json;
 
+[Collection("Ollama")]
 public class EditorialTests
 {
     private static readonly Article Item = new() { Title="Grêmio vence por dois a zero na final",

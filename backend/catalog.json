@@ -1,0 +1,44 @@
+[
+  {
+    "id": "headline",
+    "role": "abertura",
+    "version": 1,
+    "minSeconds": 2,
+    "maxSeconds": 35
+  },
+  {
+    "id": "score",
+    "role": "placar",
+    "version": 1,
+    "minSeconds": 2,
+    "maxSeconds": 35
+  },
+  {
+    "id": "form",
+    "role": "retrospecto",
+    "version": 1,
+    "minSeconds": 2,
+    "maxSeconds": 35
+  },
+  {
+    "id": "compare",
+    "role": "retrospecto",
+    "version": 1,
+    "minSeconds": 2,
+    "maxSeconds": 35
+  },
+  {
+    "id": "comment",
+    "role": "análise",
+    "version": 1,
+    "minSeconds": 2,
+    "maxSeconds": 35
+  },
+  {
+    "id": "question",
+    "role": "encerramento",
+    "version": 1,
+    "minSeconds": 2,
+    "maxSeconds": 35
+  }
+]

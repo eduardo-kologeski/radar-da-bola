@@ -26,6 +26,7 @@ builder.Services.AddHttpClient("feeds", client => {
     client.DefaultRequestHeaders.UserAgent.ParseAdd("RadarDaBola/1.0");
 }).ConfigurePrimaryHttpMessageHandler(FeedPreview.Handler);
 builder.Services.AddEditorial();
+builder.Services.AddScoped(sp=>new Planner(sp.GetRequiredService<IEditorialModel>(),builder.Environment.ContentRootPath));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IFootballData,OpenFootball>();
 var app = builder.Build();
@@ -53,6 +54,7 @@ app.MapGet("/api/v1/status", async (RadarDb db, IHttpClientFactory clients, Canc
 });
 app.MapSources();
 app.MapArticles();
+app.MapPost("/api/v1/articles/{id:long}/storyboard", Planner.Create);
 app.MapPost("/api/v1/articles/{id:long}/reviews", ScoreReview.Record);
 app.MapGet("/api/v1/articles/{id:long}/reviews", ScoreReview.History);
 app.MapGet("/api/v1/articles/{id:long}/score-review", ScoreReview.Review);

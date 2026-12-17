@@ -1,6 +1,12 @@
 import {Component,input,signal} from '@angular/core';
 import {DatePipe} from '@angular/common';
 
+interface Plan {
+  model:string;
+  promptVersion:string;
+  scenes:{role:string;template:string;version:number;narration:string;seconds:number;highlight:string}[];
+}
+
 interface Report {
   confirmed:boolean;
   reason:string;
@@ -20,6 +26,20 @@ interface Report {
     <button [disabled]="busy()" (click)="load(true)">Verificar resultado</button>
     <button [disabled]="busy()" (click)="load(false)">Histórico</button>
     <p role="status">{{message()}}</p>
+    @if (current() && reports()[0]?.confirmed) {
+      <button [disabled]="busy()" (click)="generate()">Planejar vídeo</button>
+    }
+    @if (plan(); as result) {
+      <h3>Roteiro e cenas</h3>
+      <small>{{result.model}} • {{result.promptVersion}} • tempos estimados</small>
+      @for (scene of result.scenes; track $index) {
+        <article>
+          <b>{{$index+1}} • {{scene.role}} • {{scene.seconds}} s</b>
+          <p>{{scene.narration}}</p>
+          <small>{{scene.template}} v{{scene.version}} • destaque em {{scene.highlight}}</small>
+        </article>
+      }
+    }
     @for (report of reports(); track $index) {
       <article>
         <small>{{report.checkedAt | date:'dd/MM/yyyy HH:mm'}}</small>
@@ -55,11 +75,39 @@ export class Review {
   reports=signal<Report[]>([]);
   message=signal('');
   busy=signal(false);
+  current=signal(false);
+  plan=signal<Plan|null>(null);
+
+  async generate() {
+    if(this.busy() || !this.current() || !this.reports()[0]?.confirmed) return;
+    this.busy.set(true);
+    this.plan.set(null);
+    this.message.set('Revalidando fontes e planejando cenas…');
+    try {
+      const r=await fetch('/api/v1/articles/'+this.articleId()+'/storyboard',{
+        method:'POST',headers:{Authorization:'Bearer '+this.key()}
+      });
+      if(r.status===409) {
+        this.reports.set([await r.json()]);
+        this.message.set('A apuração mudou. Roteiro bloqueado.');
+        return;
+      }
+      if(!r.ok) throw new Error();
+      const data=await r.json();
+      this.reports.set([data.review]);
+      this.plan.set(data);
+      this.message.set('');
+    } catch {
+      this.message.set('Não foi possível gerar o roteiro. Confira a fonte, o catálogo e o Ollama.');
+    } finally { this.busy.set(false); }
+  }
 
   async load(create:boolean) {
     if(this.busy()) return;
     this.busy.set(true);
     this.reports.set([]);
+    this.current.set(create);
+    this.plan.set(null);
     this.message.set(create?'Cruzando as fontes ativas…':'Carregando histórico…');
     try {
       const r=await fetch('/api/v1/articles/'+this.articleId()+'/reviews',{
