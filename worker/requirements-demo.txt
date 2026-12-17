@@ -1,0 +1,5 @@
+espeakng-loader==0.2.4
+font-roboto==0.0.1
+imageio-ffmpeg==0.8.2
+numpy==2.4.6
+pillow==13.0.0
