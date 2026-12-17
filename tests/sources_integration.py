@@ -30,3 +30,4 @@ if __name__ == "__main__":
     saved = next(item for item in call("GET") if item["id"] == created["id"])
     assert saved["name"] == "Revisada" and saved["enabled"] is False
     print("Cadastro, normalização, edição e desativação validados.")
+    call("POST", path + "/preview", expected=400)

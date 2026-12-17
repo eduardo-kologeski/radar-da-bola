@@ -20,6 +20,11 @@ builder.Services.AddHttpClient("worker", client => {
     client.BaseAddress = new Uri("http://worker:8000");
     client.Timeout = TimeSpan.FromSeconds(6);
 });
+builder.Services.AddHttpClient("feeds", client => {
+    client.Timeout = TimeSpan.FromSeconds(12);
+    client.MaxResponseContentBufferSize = 2_000_000;
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("RadarDaBola/1.0");
+}).ConfigurePrimaryHttpMessageHandler(FeedPreview.Handler);
 var app = builder.Build();
 app.UseExceptionHandler();
 app.UseDefaultFiles();
@@ -44,6 +49,7 @@ app.MapGet("/api/v1/status", async (RadarDb db, IHttpClientFactory clients, Canc
     return new { database = await database, worker };
 });
 app.MapSources();
+app.MapPost("/api/v1/sources/{id:int}/preview", FeedPreview.Preview);
 await using (var scope = app.Services.CreateAsyncScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<RadarDb>();

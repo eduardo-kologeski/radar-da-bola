@@ -25,3 +25,5 @@ Consulte as condições de [Angular](https://github.com/angular/angular/blob/mai
 Depois de verificar os serviços, cadastre no painel o nome e a URL HTTPS da fonte autorizada. Fontes novas começam inativas. A API permite listar e cadastrar em /api/v1/sources e editar por PUT em /api/v1/sources/{id}. O índice único rejeita URLs normalizadas repetidas. A migração é aplicada na inicialização da API. Ativar uma fonte ainda não inicia coleta. O teste tests/sources_integration.py grava dados e deve rodar somente na base descartável da CI.
 
 Para gerar a retrospectiva local do Grêmio, consulte o [guia da demonstração](worker/examples/README.md).
+
+Prévia de RSS 2.0 e Atom via POST /api/v1/sources/{id}/preview com chave administrativa. Use somente fontes autorizadas e ativas com URL pública direta HTTPS na porta 443. O cliente rejeita redirects e destinos IPv6, limita o XML a 2 MB e considera até 100 entradas do mesmo host. O retorno é transitório e ainda não alimenta um acervo.
