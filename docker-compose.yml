@@ -17,6 +17,7 @@ services:
     build: .
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?configure .env}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma3:1b}
       ADMIN_TOKEN: ${ADMIN_TOKEN:?configure .env}
     depends_on:
       db:

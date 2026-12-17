@@ -10,6 +10,14 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ephemeral-ci
+          POSTGRES_DB: radar_tests
+        ports: ["55483:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
     env:
       ADMIN_TOKEN: local-integration-test-only
       POSTGRES_PASSWORD: ephemeral-ci
@@ -22,6 +30,8 @@ jobs:
         with:
           node-version: '24'
       - run: dotnet test tests -c Release
+        env:
+          RADAR_TEST_DATABASE: Host=localhost;Port=55483;Database=radar_tests;Username=postgres;Password=ephemeral-ci
       - run: npm ci && npm run build && npm test -- --watch=false
         working-directory: frontend
       - run: python3 -m unittest discover -s worker

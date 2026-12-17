@@ -18,13 +18,16 @@ var connection = new NpgsqlConnectionStringBuilder {
 builder.Services.AddDbContext<RadarDb>(options => options.UseNpgsql(connection.ConnectionString));
 builder.Services.AddHttpClient("worker", client => {
     client.BaseAddress = new Uri("http://worker:8000");
-    client.Timeout = TimeSpan.FromSeconds(6);
+    client.Timeout = TimeSpan.FromSeconds(16);
 });
 builder.Services.AddHttpClient("feeds", client => {
     client.Timeout = TimeSpan.FromSeconds(12);
     client.MaxResponseContentBufferSize = 2_000_000;
     client.DefaultRequestHeaders.UserAgent.ParseAdd("RadarDaBola/1.0");
 }).ConfigurePrimaryHttpMessageHandler(FeedPreview.Handler);
+builder.Services.AddEditorial();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<IFootballData,OpenFootball>();
 var app = builder.Build();
 app.UseExceptionHandler();
 app.UseDefaultFiles();
@@ -49,6 +52,10 @@ app.MapGet("/api/v1/status", async (RadarDb db, IHttpClientFactory clients, Canc
     return new { database = await database, worker };
 });
 app.MapSources();
+app.MapArticles();
+app.MapGet("/api/v1/articles/{id:long}/score-review", ScoreReview.Review);
+app.MapGet("/api/v1/football/serie-a/{year:int}", Football.Snapshot);
+app.MapPost("/api/v1/articles/{id:long}/classify", Editorial.Classify);
 app.MapPost("/api/v1/sources/{id:int}/preview", FeedPreview.Preview);
 await using (var scope = app.Services.CreateAsyncScope())
 {
@@ -59,9 +66,16 @@ app.Run();
 
 public sealed class RadarDb(DbContextOptions<RadarDb> options) : DbContext(options)
 {
+    public DbSet<Article> Articles => Set<Article>();
     public DbSet<NewsSource> Sources => Set<NewsSource>();
     protected override void OnModelCreating(ModelBuilder builder)
     {
+        var articles = builder.Entity<Article>();
+        articles.HasIndex(a => a.Url).IsUnique();
+        articles.HasOne<NewsSource>().WithMany().HasForeignKey(a => a.SourceId).OnDelete(DeleteBehavior.Restrict);
+        articles.Property(a => a.Url).HasMaxLength(1024);
+        articles.Property(a => a.Title).HasMaxLength(500);
+        articles.Property(a => a.Content).HasMaxLength(16000);
         var sources = builder.Entity<NewsSource>();
         sources.HasIndex(s => s.Url).IsUnique();
         sources.Property(s => s.Url).HasMaxLength(1024);

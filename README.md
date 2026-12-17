@@ -27,3 +27,27 @@ Depois de verificar os serviços, cadastre no painel o nome e a URL HTTPS da fon
 Para gerar a retrospectiva local do Grêmio, consulte o [guia da demonstração](worker/examples/README.md).
 
 Prévia de RSS 2.0 e Atom via POST /api/v1/sources/{id}/preview com chave administrativa. Use somente fontes autorizadas e ativas com URL pública direta HTTPS na porta 443. O cliente rejeita redirects e destinos IPv6, limita o XML a 2 MB e considera até 100 entradas do mesmo host. O retorno é transitório e ainda não alimenta um acervo.
+
+## Importação de notícias
+
+No painel, cadastre uma fonte autorizada e ative-a. Selecione-a na área Notícias. Use Importar feed para RSS 2.0 ou Atom, ou cole a URL HTTPS de uma matéria do mesmo host e clique em Importar URL. O painel exibe os 100 registros mais recentes e mantém o link de referência. Os dados importados ainda não foram verificados editorialmente.
+
+A API recebe POST /api/v1/sources/{id}/import com {"url":null} para feed ou {"url":"https://example.org/artigo"} para HTML. GET /api/v1/articles lista os resultados. O feed importa metadados. A URL complementa o registro com até 16 mil caracteres extraídos por [Html Agility Pack](https://github.com/zzzprojects/html-agility-pack/blob/master/LICENSE) (MIT). Páginas que exigem JavaScript podem não trazer texto. A chave de deduplicação é a URL sem fragmento e parâmetros utm_*, gclid e fbclid. URLs diferentes com a mesma pauta podem produzir registros distintos. Use links diretos. Redirecionamentos não são seguidos.
+
+Para exercitar a persistência com dotnet test tests, configure RADAR_TEST_DATABASE com a conexão para um PostgreSQL descartável de nome radar_tests. Opcionalmente defina RADAR_LIVE_RSS para o endereço autorizado de um feed estável com matérias HTML no mesmo host, usando uma base vazia. A CI usa respostas controladas e PostgreSQL real.
+
+## IA local
+
+No Windows com Docker Desktop, inicie o Ollama no host em 127.0.0.1:11434 com OLLAMA_NO_CLOUD=1. Confira ollama list. Para obter o modelo padrão, revise os [termos do Gemma](https://gemma.ai/resources/terms) e execute ollama pull gemma3:1b. Selecione outro modelo local compatível com JSON Schema usando OLLAMA_MODEL no .env e recrie a API. Não publique a porta do Ollama. No Docker Desktop a API usa host.docker.internal. Sem contêiner usa loopback.
+
+Expanda uma notícia e clique em Classificar com IA local. POST /api/v1/articles/{id}/classify envia o título e até 2200 caracteres ao Ollama. A categoria é uma sugestão transitória. O modelo não recebe ferramentas. O contrato permite cinco categorias e rejeita campos extras, saídas truncadas e valores fora da lista. Uma inferência por vez com limite de 90 segundos. Os códigos 429, 502, 503 e 504 indicam ocupação, saída inválida, indisponibilidade e tempo excedido. Para o teste local, defina RADAR_TEST_OLLAMA=1 antes de dotnet test tests.
+
+## Resultados históricos
+
+A seção Brasileirão consulta GET /api/v1/football/serie-a/2025?round=38&through=2025-12-31. As temporadas disponíveis nesta integração são 2025 e 2026. Dados [OpenFootball](https://github.com/openfootball/football.json) sob CC0. Consulte a URL de origem e a hora da consulta em cada resposta. O cache em memória vale 30 minutos por temporada e a espera após falha é 30 segundos.
+
+A tabela inclui apenas partidas com placar final, data até o fim do dia selecionado e rodada até o limite informado. Inclui pontos, jogos, vitórias, empates, derrotas, gols pró, gols contra e saldo. A ordenação usa pontos, vitórias, saldo, gols marcados e nome. Não contempla punições, confronto direto ou critérios disciplinares. É uma reconstrução baseada nos dados disponíveis no momento da consulta, sujeita a correções posteriores. Consulte o indicador partial e não use um recorte de fim de dia para inferir a posição exata na hora da notícia. Para testar os dois anos com o serviço real defina RADAR_TEST_FOOTBALL=1 antes de dotnet test tests.
+
+## Conferência experimental de placares
+
+GET /api/v1/articles/{id}/score-review trata somente manchetes explícitas no formato Time A 2 x 1 Time B publicadas no dia seguinte à partida, no horário de Brasília. Requer texto com identificação do Brasileirão e confronto único na base esportiva. O retorno separa referência, evidência, placar e comentário por regra. Uma correspondência não confirma outras informações do texto nem autoriza publicação. A apuração com múltiplas fontes independentes continua em desenvolvimento.
