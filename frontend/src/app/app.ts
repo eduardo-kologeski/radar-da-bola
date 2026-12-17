@@ -1,7 +1,9 @@
+import {Sources} from './sources';
 import {Component, signal} from '@angular/core';
 
-@Component({selector:'app-root', templateUrl:'./app.html'})
+@Component({imports:[Sources], selector:'app-root', templateUrl:'./app.html'})
 export class App {
+  session = signal('');
   rows = signal<[string, boolean][]>([]);
   message = signal('');
   busy = signal(false);
@@ -10,6 +12,7 @@ export class App {
     if (this.busy()) return;
     this.busy.set(true);
     this.rows.set([]);
+    this.session.set('');
     try {
       const response = await fetch('/api/v1/status', {
         headers: {Authorization: 'Bearer ' + key}, cache: 'no-store'
@@ -17,6 +20,7 @@ export class App {
       if (response.status === 401) return this.message.set('Chave inválida');
       if (!response.ok) throw new Error();
       const data = await response.json();
+      this.session.set(key);
       this.rows.set([['API',true],['PostgreSQL',data.database],['FFmpeg e FFprobe',data.worker]]);
       this.message.set('Consulta às ' + new Date().toLocaleTimeString('pt-BR'));
     } catch {

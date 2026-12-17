@@ -19,3 +19,9 @@ O painel ainda não produz vídeos. Nenhum modelo, GPU ou serviço pago é neces
 ## Dependências
 
 Consulte as condições de [Angular](https://github.com/angular/angular/blob/main/LICENSE), [Npgsql](https://www.npgsql.org/doc/licenses.html), [PostgreSQL](https://www.postgresql.org/about/licence/) e [FFmpeg](https://ffmpeg.org/legal.html). O worker chama os executáveis da distribuição Debian em subprocessos. Verificar a configuração da build e obrigações aplicáveis antes de redistribuir binários. Auditoria transitiva e direitos de mídia pendentes.
+
+## Fontes e demonstração
+
+Depois de verificar os serviços, cadastre no painel o nome e a URL HTTPS da fonte autorizada. Fontes novas começam inativas. A API permite listar e cadastrar em /api/v1/sources e editar por PUT em /api/v1/sources/{id}. O índice único rejeita URLs normalizadas repetidas. A migração é aplicada na inicialização da API. Ativar uma fonte ainda não inicia coleta. O teste tests/sources_integration.py grava dados e deve rodar somente na base descartável da CI.
+
+Para gerar a retrospectiva local do Grêmio, consulte o [guia da demonstração](worker/examples/README.md).

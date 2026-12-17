@@ -10,4 +10,5 @@
   @for (row of rows(); track row[0]) {
     <section>{{row[0]}} <strong [class.off]="!row[1]">{{row[1] ? 'Online' : 'Indisponível'}}</strong></section>
   }
+  @if (session()) { <app-sources [key]="session()" /> }
 </main>

@@ -32,6 +32,7 @@ jobs:
           grep -q app-root /tmp/index.html
           test "$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:5080/api/v1/status)" = 401
           curl -fsS -H "Authorization: Bearer $ADMIN_TOKEN" http://127.0.0.1:5080/api/v1/status | jq -e '.database and .worker'
+      - run: python3 tests/sources_integration.py
       - if: failure()
         run: docker compose logs --tail 40
       - if: always()

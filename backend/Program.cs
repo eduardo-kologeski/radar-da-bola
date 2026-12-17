@@ -43,9 +43,25 @@ app.MapGet("/api/v1/status", async (RadarDb db, IHttpClientFactory clients, Canc
     catch (OperationCanceledException) when (!ct.IsCancellationRequested) { worker = false; }
     return new { database = await database, worker };
 });
+app.MapSources();
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<RadarDb>();
+    await db.Database.MigrateAsync();
+}
 app.Run();
 
-public sealed class RadarDb(DbContextOptions<RadarDb> options) : DbContext(options);
+public sealed class RadarDb(DbContextOptions<RadarDb> options) : DbContext(options)
+{
+    public DbSet<NewsSource> Sources => Set<NewsSource>();
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        var sources = builder.Entity<NewsSource>();
+        sources.HasIndex(s => s.Url).IsUnique();
+        sources.Property(s => s.Url).HasMaxLength(1024);
+        sources.Property(s => s.Name).HasMaxLength(100);
+    }
+}
 
 public static class Access
 {
