@@ -22,6 +22,7 @@ public static class ProductionApi
     {
         app.MapPost("/api/v1/articles/{articleId:long}/production",Create);
         app.MapPost("/api/v1/productions/{id:long}/retry",Retry);
+        app.MapGet("/api/v1/productions/{id:long}/export/{platform}",Publication.Export);
         app.MapGet("/api/v1/productions",async (RadarDb db,CancellationToken ct)=>
             await (from job in db.Productions.AsNoTracking()
                    join article in db.Articles on job.ArticleId equals article.Id

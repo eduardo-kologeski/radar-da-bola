@@ -148,3 +148,7 @@ Os jogadores são desenhos articulados do próprio projeto. As cores e faixas s�
 O padrão é manual. Em `.env`, configure `RADAR_DAILY_LIMIT=2`, por exemplo, e execute `docker compose up -d --build`. Valores entre 1 e 100 habilitam a consulta a cada 15 minutos. Zero ou valor inválido desativa novas consultas automáticas. A fila já criada segue normalmente.
 
 A automação consulta fontes ativas e prioriza títulos com placar explícito e menção à Série A. Considera publicações datadas das últimas 48 horas, até 100 matérias sem texto por fonte, oito leituras de páginas por fonte e 500 matérias com texto por ciclo. A coleta usa as mesmas restrições de rede do modo manual e orçamento de três minutos. A verificação exige confirmação independente e dados da partida antes de reservar uma vaga. Cada nova produção automática ocupa uma vaga no dia de Brasília, mesmo se falhar. A partida é deduplicada por data, mandante e visitante. Tentativas manuais não consomem cota automática. Nenhuma publicação externa é feita.
+
+### Exportação para revisão
+
+Em Produções, abra Ver etapas de uma produção pronta e aprovada tecnicamente pelo roteiro atual. Escolha TikTok, Reels ou Shorts. A rota autenticada `GET /api/v1/productions/{id}/export/{platform}` aceita `tiktok`, `reels` e `shorts`. O ZIP contém o MP4, sugestão de publicação em texto e JSON, roteiro, referências corroborantes e créditos. A exportação consulta o worker novamente para conferir o manifesto antes de copiar a mídia. Não há envio para redes sociais.

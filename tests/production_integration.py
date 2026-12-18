@@ -1,5 +1,7 @@
 """Exercise recovery only inside the temporary project created by voice_integration.ps1."""
 from pathlib import Path
+from io import BytesIO
+from zipfile import ZipFile
 import re
 import subprocess
 import sys
@@ -59,6 +61,10 @@ def main(project):
             assert sum(x["phase"]=="Planning" for x in data["events"])==1
             mp4=call("films/"+data["filmId"]+"/mp4",raw=True)
             assert mp4[4:8]==b"ftyp"
+            for platform in ("tiktok","shorts","reels"):
+                with ZipFile(BytesIO(call(path+"/export/"+platform,raw=True))) as package:
+                    assert package.read("video.mp4")==mp4
+                    assert len(package.read("referencias.txt").splitlines())>=3
             output=Path("storage")/("production-"+str(time.time_ns())+".mp4")
             output.write_bytes(mp4)
             print("Retomada validada", output,len(mp4))
