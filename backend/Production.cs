@@ -8,6 +8,7 @@ public sealed class Production
 {
     public long Id { get; set; }
     public long ArticleId { get; set; }
+    public string? AutomaticMatch { get; set; }
     public Phase Phase { get; set; }
     public Phase? ResumeAt { get; set; }
     public DateTimeOffset Created { get; set; } = DateTimeOffset.UtcNow;

@@ -142,3 +142,9 @@ O worker confere o identificador do manifesto, a origem esportiva e, para vídeo
 Os roteiros `result.pt-BR.v2` usam o nome corrente do clube na fala, nas legendas e nas ilustrações. A apuração continua a comparar os nomes originais do provedor. A alteração de `visualVersion` separa os novos renders das versões anteriores em cache. Para atualizar um roteiro antigo, gere novamente o plano e a voz.
 
 Os jogadores são desenhos articulados do próprio projeto. As cores e faixas são ilustrativas, sem reprodução de escudos, patrocinadores ou atletas identificáveis. A simulação explica uma possibilidade de ataque pelo lado e a cobertura do volante. Não há dados de rastreamento ou inferência da formação real dos times. A escolha do time que ataca serve à demonstração (vencedor ou mandante em empate). O campo usa as marcas de tempo da fala para iniciar os movimentos. Os testes de animação em `worker/test_action.py` exigem Pillow e font-roboto, presentes no ambiente de mídia.
+
+### Produção automática por RSS
+
+O padrão é manual. Em `.env`, configure `RADAR_DAILY_LIMIT=2`, por exemplo, e execute `docker compose up -d --build`. Valores entre 1 e 100 habilitam a consulta a cada 15 minutos. Zero ou valor inválido desativa novas consultas automáticas. A fila já criada segue normalmente.
+
+A automação consulta fontes ativas e prioriza títulos com placar explícito e menção à Série A. Considera publicações datadas das últimas 48 horas, até 100 matérias sem texto por fonte, oito leituras de páginas por fonte e 500 matérias com texto por ciclo. A coleta usa as mesmas restrições de rede do modo manual e orçamento de três minutos. A verificação exige confirmação independente e dados da partida antes de reservar uma vaga. Cada nova produção automática ocupa uma vaga no dia de Brasília, mesmo se falhar. A partida é deduplicada por data, mandante e visitante. Tentativas manuais não consomem cota automática. Nenhuma publicação externa é feita.
