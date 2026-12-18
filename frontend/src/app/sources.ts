@@ -12,7 +12,7 @@ const blank = (): Source => ({name: '', url: '', enabled: false});
   template: `
     <app-news [key]="key()" [sources]="items()" />
     <app-standings [key]="key()" />
-    <h2>Fontes esportivas</h2>
+    <h2 id="fontes">Fontes esportivas</h2>
     <form (ngSubmit)="save(draft)">
       <label>Nome<input required maxlength="100" name="name" [(ngModel)]="draft.name"></label>
       <label>Endereço HTTPS<input required type="url" name="url" maxlength="1024" [(ngModel)]="draft.url"></label>

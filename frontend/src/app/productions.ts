@@ -31,7 +31,7 @@ const labels:Record<string,string>={
   imports:[DatePipe],
   template:`
     <div class="heading">
-      <h2>Produção</h2>
+      <h2 id="producao">Produção</h2>
       <button class="secondary" (click)="refresh()" [disabled]="busy()">Atualizar</button>
     </div>
     @if(jobs().length){

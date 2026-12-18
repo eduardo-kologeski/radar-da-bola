@@ -19,7 +19,7 @@ interface Article {
   imports: [FormsModule, DatePipe, Review, Productions],
   template: `
     <app-productions #queue [key]="key()" />
-    <h2>Notícias</h2>
+    <h2 id="noticias">Notícias</h2>
     <form (ngSubmit)="load('url')">
       <label>Fonte ativa
         <select name="source" [(ngModel)]="sourceId">

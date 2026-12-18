@@ -1,14 +1,32 @@
 <main>
-  <header><span aria-hidden="true">◉</span> RADAR DA BOLA</header>
-  <small>ESTÚDIO LOCAL</small>
-  <h1>Estado dos serviços</h1>
-  <form (submit)="$event.preventDefault(); check(token.value)">
-    <label>Chave de acesso<input #token type="password" required autocomplete="current-password"></label>
-    <button [disabled]="busy()">{{ busy() ? 'Consultando…' : 'Verificar serviços' }}</button>
-  </form>
-  <p role="status">{{ message() }}</p>
-  @for (row of rows(); track row[0]) {
-    <section>{{row[0]}} <strong [class.off]="!row[1]">{{row[1] ? 'Online' : 'Indisponível'}}</strong></section>
+  <header>
+    <div class="brand"><img src="/radar.svg" width="38" height="38" alt="">RADAR DA BOLA</div>
+    @if(session()){<button class="exit" (click)="logout()">Sair</button>}
+  </header>
+  @if(!session()){
+    <div class="intro">
+      <small>ESTÚDIO LOCAL</small>
+      <h1>Entrar no painel</h1>
+      <p>Acompanhe as produções, confira as fontes e baixe os vídeos.</p>
+      <form (submit)="$event.preventDefault(); check(token.value); token.value=''">
+        <label>Chave de acesso<input #token type="password" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+        <button [disabled]="busy()">{{ busy() ? 'Verificando…' : 'Entrar' }}</button>
+      </form>
+    </div>
   }
-  @if (session()) { <app-sources [key]="session()" /> }
+  <p role="status">{{message()}}</p>
+  @if(session()){
+    <h1 class="sr-only">Estúdio de produção</h1>
+    <details class="health">
+      <summary>{{ healthy() ? 'Serviços online' : 'Serviço indisponível' }}</summary>
+      @for (row of rows(); track row[0]) {
+        <section>{{row[0]}} <strong [class.off]="!row[1]">{{row[1] ? 'Online' : 'Indisponível'}}</strong></section>
+      }
+    </details>
+    <nav class="sections" aria-label="Seções do estúdio">
+      <a href="#producao">Produção</a><a href="#noticias">Notícias</a>
+      <a href="#tabela">Tabela</a><a href="#fontes">Fontes</a>
+    </nav>
+    <app-sources [key]="session()" />
+  }
 </main>

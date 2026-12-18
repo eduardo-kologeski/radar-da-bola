@@ -8,6 +8,14 @@ export class App {
   message = signal('');
   busy = signal(false);
 
+  healthy(){return this.rows().every(row=>row[1]);}
+  logout(){
+    this.session.set('');
+    this.rows.set([]);
+    this.message.set('');
+    history.replaceState(null,'',location.pathname);
+  }
+
   async check(key: string) {
     if (this.busy()) return;
     this.busy.set(true);

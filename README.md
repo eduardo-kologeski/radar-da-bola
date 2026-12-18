@@ -4,7 +4,7 @@ Produção local de vídeos verticais sobre futebol brasileiro. MVP em desenvolv
 
 ## Execução local
 
-Use Docker Desktop em modo Linux com Compose v2. Na raiz, copie .env.example para .env e preencha POSTGRES_PASSWORD e ADMIN_TOKEN com valores aleatórios distintos de pelo menos 32 caracteres. Não compartilhe o arquivo. Execute `docker compose up --build -d`. Abra http://127.0.0.1:5080 e informe ADMIN_TOKEN. O painel verifica API, PostgreSQL e ferramentas do worker. Apenas a porta local 5080 é publicada. Não há acesso móvel nesta etapa.
+Use Docker Desktop em modo Linux com Compose v2. Na raiz, copie .env.example para .env e preencha POSTGRES_PASSWORD e ADMIN_TOKEN com valores aleatórios distintos de pelo menos 32 caracteres. Não compartilhe o arquivo. Execute `docker compose up --build -d`. Abra http://127.0.0.1:5080 e informe ADMIN_TOKEN. O painel verifica API, PostgreSQL e ferramentas do worker. Por padrão, só a porta 5080 no próprio computador é publicada. O perfil móvel é opcional.
 
 Use `docker compose ps` e `docker compose logs --tail 50 api worker db` para diagnóstico. Verifique o Docker com `docker info`. A senha do banco é aplicada ao inicializar o volume. Parar com `docker compose down` preserva os dados.
 
@@ -14,7 +14,7 @@ Use `docker compose ps` e `docker compose logs --tail 50 api worker db` para dia
 - Node 24 em frontend com `npm ci`, `npm run build` e `npm test -- --watch=false`.
 - Python 3.11+ na raiz com `python -m unittest discover -s worker`. Com FFprobe no PATH, execute `python worker/media.py storage/demo.mp4` para conferir o perfil técnico. Código 1 indica divergência. A inspeção de metadados não avalia sincronismo ou qualidade editorial.
 
-O painel ainda não produz vídeos. Nenhum modelo, GPU ou serviço pago é necessário para esta etapa. Acompanhe o [roadmap](https://github.com/eduardo-kologeski/radar-da-bola/milestone/1).
+O painel permite acompanhar a fila e produzir vídeos após configurar os modelos locais. Os testes básicos não exigem esses modelos. Acompanhe o [roadmap](https://github.com/eduardo-kologeski/radar-da-bola/milestone/1).
 
 ## Dependências
 
@@ -22,7 +22,7 @@ Consulte as condições de [Angular](https://github.com/angular/angular/blob/mai
 
 ## Fontes e demonstração
 
-Depois de verificar os serviços, cadastre no painel o nome e a URL HTTPS da fonte autorizada. Fontes novas começam inativas. A API permite listar e cadastrar em /api/v1/sources e editar por PUT em /api/v1/sources/{id}. O índice único rejeita URLs normalizadas repetidas. A migração é aplicada na inicialização da API. Ativar uma fonte ainda não inicia coleta. O teste tests/sources_integration.py grava dados e deve rodar somente na base descartável da CI.
+Depois de verificar os serviços, cadastre no painel o nome e a URL HTTPS da fonte autorizada. Fontes novas começam inativas. A API permite listar e cadastrar em /api/v1/sources e editar por PUT em /api/v1/sources/{id}. O índice único rejeita URLs normalizadas repetidas. A migração é aplicada na inicialização da API. A coleta periódica depende do modo automático. O teste tests/sources_integration.py grava dados e deve rodar somente na base descartável da CI.
 
 Para gerar a retrospectiva local do Grêmio, consulte o [guia da demonstração](worker/examples/README.md).
 
@@ -152,3 +152,18 @@ A automação consulta fontes ativas e prioriza títulos com placar explícito e
 ### Exportação para revisão
 
 Em Produções, abra Ver etapas de uma produção pronta e aprovada tecnicamente pelo roteiro atual. Escolha TikTok, Reels ou Shorts. A rota autenticada `GET /api/v1/productions/{id}/export/{platform}` aceita `tiktok`, `reels` e `shorts`. O ZIP contém o MP4, sugestão de publicação em texto e JSON, roteiro, referências corroborantes e créditos. A exportação consulta o worker novamente para conferir o manifesto antes de copiar a mídia. Não há envio para redes sociais.
+
+### Celular na rede local (#19)
+
+O perfil normal continua em http://127.0.0.1:5080. A vista móvel inclui navegação por seção, saída da sessão e um manifesto para uso futuro como PWA. Não há modo offline nem cache de notícias por service worker. Sair limpa o estado local do painel. A chave administrativa compartilhada continua válida no servidor.
+
+Para o teste em um aparelho físico, use uma rede privada e um certificado de servidor cujo endereço IP corresponda ao IPv4 privado do computador e cuja cadeia já seja confiável no telefone. Verifique a confiança antes de digitar a chave. Não prossiga diante de alertas de certificado. Não exponha a porta no roteador.
+
+1. Defina `RADAR_CERT_PATH` com o caminho absoluto do arquivo PFX protegido por senha, fora de pastas sincronizadas e repositórios. O arquivo é montado somente para leitura. Defina `RADAR_LAN_IP` com o endereço privado da interface e `RADAR_CERT_PASSWORD` com a senha no ambiente local da sessão. Não use endereço curinga.
+2. Execute `docker compose -f docker-compose.yml -f compose.mobile.yml up -d --build`. Confira em `docker compose ps` o IP da porta 5443. Restrinja o acesso ao aparelho no firewall.
+3. No aparelho, abra `https://<IPv4-privado>:5443`, entre e confira serviços, fila, notícias, tabela e fontes. Confira a rolagem, os controles do vídeo e o download. Toque em Sair. Registre apenas resultado, modelo do aparelho e navegador, sem dados de acesso.
+4. Para desligar o acesso móvel, execute `docker compose up -d --no-deps --force-recreate api` sem a sobreposição. Confirme que 5443 deixou de ser publicada.
+
+Teste de interface reproduzível em loopback com a sobreposição acima, IP 127.0.0.1, certificado temporário e Chromium local. Instale `npm install --prefix storage/mobile-tools --no-audit --no-fund playwright-core@1.66.1`. Configure NODE_PATH para o diretório node_modules dessa instalação, CHROMIUM_PATH para o executável, RADAR_TEST_PEM para a parte pública do certificado e ADMIN_TOKEN no ambiente de teste. Execute `node tests/mobile.cjs`. O teste fixa a chave pública da instância de teste, restringe pedidos à origem de loopback e verifica a sessão em larguras de 320, 390 e 430 pixels. O aceite em celular físico é uma etapa separada.
+
+Referências de configuração em [HTTPS no ASP.NET Core com Docker](https://learn.microsoft.com/en-us/aspnet/core/security/docker-https?view=aspnetcore-10.0) e [publicação de portas no Docker](https://docs.docker.com/engine/network/port-publishing/).
