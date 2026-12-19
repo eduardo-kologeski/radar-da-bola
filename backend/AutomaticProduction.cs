@@ -10,6 +10,7 @@ public sealed class AutomaticProduction(RadarDb db,IFootballData football,IHttpC
 
     public static int Relevance(string title)
     {
+        if(CoachNews.Candidate(title)) return 3;
         if(!Regex.IsMatch(title,@"\b\d{1,2}\s*(?:x|×|a)\s*\d{1,2}\b",RegexOptions.IgnoreCase)) return 0;
         return Regex.IsMatch(title,@"\b(brasileirão|campeonato brasileiro|série a)\b",RegexOptions.IgnoreCase) ? 2 : 1;
     }
@@ -24,7 +25,7 @@ public sealed class AutomaticProduction(RadarDb db,IFootballData football,IHttpC
         budget.CancelAfter(TimeSpan.FromMinutes(3));
         var token=budget.Token;
         var now=clock.GetUtcNow();
-        var since=now.AddHours(-48);
+        var since=now.AddDays(-7);
         using var client=clients.CreateClient("feeds");
         var sources=await db.Sources.AsNoTracking().Where(s=>s.Enabled).OrderBy(s=>s.Id).ToListAsync(token);
         foreach(var source in sources)
@@ -43,8 +44,11 @@ public sealed class AutomaticProduction(RadarDb db,IFootballData football,IHttpC
         foreach(var article in Ranked(articles))
         {
             var report=await ScoreReview.Evaluate(article.Id,db,football,token);
-            if(report is not {Confirmed:true,Fact:{} match}) continue;
-            if(!await Reserve(article.Id,match,report.Sources.Select(s=>s.ArticleId).ToArray(),limit,token)) break;
+            if(report is not {Confirmed:true}) continue;
+            var key=report.Appointment is {} coach ? $"coach|{coach.Date.Year}|{coach.Team}|{coach.Coach}" :
+                report.Fact is {} match ? $"{match.Date:yyyyMMdd}|{match.Home}|{match.Away}" : null;
+            if(key==null) continue;
+            if(!await Reserve(article.Id,key,report.Sources.Where(s=>s.Status=="corrobora").Select(s=>s.ArticleId).ToArray(),limit,token)) break;
         }
     }
 
@@ -52,7 +56,7 @@ public sealed class AutomaticProduction(RadarDb db,IFootballData football,IHttpC
         articles.Select(a=>(Article:a,Rank:Relevance(a.Title))).Where(x=>x.Rank>0)
             .OrderByDescending(x=>x.Rank).Select(x=>x.Article);
 
-    private async Task<bool> Reserve(long id,MatchScore match,long[] related,int limit,CancellationToken ct)
+    private async Task<bool> Reserve(long id,string key,long[] related,int limit,CancellationToken ct)
     {
         // Serialize just the quota check and insert. Sweep picks up committed jobs after a restart.
         await using var transaction=await db.Database.BeginTransactionAsync(ct);
@@ -62,7 +66,6 @@ public sealed class AutomaticProduction(RadarDb db,IFootballData football,IHttpC
             TimeSpan.FromHours(-3)).ToUniversalTime();
         var used=await db.Productions.CountAsync(p=>p.AutomaticMatch!=null && p.Created>=start && p.Created<start.AddDays(1),ct);
         if(used>=limit) return false;
-        var key=$"{match.Date:yyyyMMdd}|{match.Home}|{match.Away}";
         if(await db.Productions.AnyAsync(p=>p.AutomaticMatch==key || related.Contains(p.ArticleId),ct)) return true;
         var job=new Production{ArticleId=id,Created=now,AutomaticMatch=key};
         job.Move(Phase.Created,0);

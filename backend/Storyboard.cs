@@ -37,6 +37,7 @@ public sealed class Planner(IEditorialModel model,string root)
 
     public static string[] Write(Report report,string angle)
     {
+        if(report.Confirmed && report.Appointment is {} news) return news.Script();
         if (!report.Confirmed || report.Fact is not { } m || report.Previous.Count!=2 ||
             report.Opinion is null || angle is not ("forma" or "placar"))
             throw new InvalidDataException("Apuração insuficiente");
@@ -87,14 +88,14 @@ public sealed class Planner(IEditorialModel model,string root)
     {
         if(!review.Confirmed) throw new InvalidDataException();
         var catalog=Catalog(await File.ReadAllTextAsync(Path.Combine(root,"catalog.json"),ct));
-        var writer=await model.Select("Roteirista esportivo. Escolha forma para comparar tendências ou placar para focar no resultado. Responda apenas com o JSON solicitado.",
+        var writer=review.Appointment!=null ? null : await model.Select("Roteirista esportivo. Escolha forma para comparar tendências ou placar para focar no resultado. Responda apenas com o JSON solicitado.",
             new {review.Fact,review.Previous},new Dictionary<string,string[]> {["angle"]=["forma","placar"]},ct);
-        var lines=Write(review,writer.Values["angle"]);
+        var lines=Write(review,writer?.Values["angle"] ?? "forma");
         var allowed=Roles.Select((role,i)=>(role,i)).ToDictionary(x=>$"s{x.i}",
             x=>catalog.Where(t=>t.Role==x.role).Select(t=>t.Id).ToArray());
         var director=await model.Select("Diretor de cenas. Escolha um identificador permitido para cada cena, conforme a narração. Retorne somente o objeto JSON solicitado.",
             new {lines,catalog=catalog.Select(t=>new {t.Id,t.Role,t.Name})},allowed,ct);
-        return new(1,Version,writer.Model,review,Direct(lines,catalog,director.Values));
+        return new(1,Version,director.Model,review,Direct(lines,catalog,director.Values));
     }
 
     public static async Task<IResult> Create(long id,RadarDb db,IFootballData provider,Planner planner,CancellationToken ct)

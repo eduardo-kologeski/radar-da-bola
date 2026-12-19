@@ -20,6 +20,7 @@ interface Article {
   template: `
     <app-productions #queue [key]="key()" />
     <h2 id="noticias">Notícias</h2>
+    <details><summary>Importação manual opcional</summary>
     <form (ngSubmit)="load('url')">
       <label>Fonte ativa
         <select name="source" [(ngModel)]="sourceId">
@@ -32,7 +33,7 @@ interface Article {
       <label>Link da matéria<input type="url" name="url" [(ngModel)]="url" maxlength="1024"></label>
       <button [disabled]="busy() || !valid() || !url.trim()">Importar URL</button>
       <button type="button" [disabled]="busy() || !valid()" (click)="load('feed')">Importar feed</button>
-    </form>
+    </form></details>
     <p role="status">{{busy() ? 'Consultando notícias…' : message()}}</p>
     @for (article of articles(); track article.id) {
       <details>

@@ -21,7 +21,7 @@ public record QualityResult(int Score,bool Approved,string[] Reasons)
             sources.Select(s=>new Uri(s.Url).Host).Distinct().Count()<2 ||
             sources.Any(s=>!articles.Any(a=>a.Id==s.ArticleId && a.Url==s.Url && !string.IsNullOrWhiteSpace(a.Content))))
             errors.Add("Referências divergentes ou insuficientes.");
-        if(current.Fact==null || current.Fact!=plan.Review.Fact || !current.Previous.SequenceEqual(plan.Review.Previous))
+        if((current.Fact==null && current.Appointment==null) || current.Appointment!=plan.Review.Appointment || current.Fact!=plan.Review.Fact || !current.Previous.SequenceEqual(plan.Review.Previous))
             errors.Add("O placar ou retrospecto mudou durante a produção.");
         if(!film.Licensed) errors.Add("Manifesto ou créditos de áudio inválidos.");
         if(film.State!="ready" || !film.Narrated || !double.IsFinite(film.Seconds) || film.Seconds<=0 ||

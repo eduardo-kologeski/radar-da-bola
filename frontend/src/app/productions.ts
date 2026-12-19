@@ -108,7 +108,7 @@ const labels:Record<string,string>={
         }
       </article>
     } @empty {
-      <p>{{jobs().length ? 'Nenhuma produção neste filtro.' : 'Abra uma notícia e selecione Produzir em segundo plano.'}}</p>
+      <p>{{jobs().length ? 'Nenhuma produção neste filtro.' : 'Nenhum vídeo na fila. No modo automático, notícias confirmadas entram aqui.'}}</p>
     }
   `,
   styles:[`
@@ -168,8 +168,10 @@ export class Productions implements OnDestroy {
     catch {this.message.set('Operação indisponível. Atualize a fila antes de tentar de novo.');again=true;}
     finally {
       this.busy.set(false);
-      if(!this.controller.signal.aborted && (again || this.jobs().some(j=>!['Ready','Failed','Rejected'].includes(j.phase))))
-        this.timer=setTimeout(()=>void this.refresh(),5000);
+      if(!this.controller.signal.aborted){
+        const running=again || this.jobs().some(j=>!['Ready','Failed','Rejected'].includes(j.phase));
+        this.timer=setTimeout(()=>void this.refresh(),running?5000:60000);
+      }
     }
   }
 

@@ -217,8 +217,40 @@ def action(d: ImageDraw.ImageDraw, game: dict, role: str, previous: dict | None,
     label(d,520,1318,"ILUSTRAÇÃO  •  DUELO",31,MINT)
 
 
-def frame(game: dict, template: dict, elapsed: float, duration: float,
-          *, previous=None, words=(), start=0., preview=True,standings=None,partial=False):
+def training(d: ImageDraw.ImageDraw, news: dict, index: int, t: float, duration: float) -> None:
+    team=news["team"]
+    p=t/duration
+    titles=["NOVO TÉCNICO","DISTÂNCIA ENTRE LINHAS","PASSE LONGO","SAÍDA EM TRIÂNGULO","COBERTURA","O QUE MUDAR PRIMEIRO?"]
+    d.rounded_rectangle((65,540,975,725),32,INK)
+    label(d,520,593,titles[index],45,MINT)
+    label(d,520,666,news["coach"] if index==0 else team.upper(),58)
+    if index in (0,5):
+        for i in range(3):
+            player(d,165+i*305+95*p,1150+65*(i%2),352+65*(i%2),7*t+i,team,i+6,1)
+        ball(d,190+655*p,1210-60*abs(sin(5*t)),41,t*6)
+        label(d,520,1318,"FUTEBOL BRASILEIRO",32,MINT)
+        return
+    d.rectangle((75,767,978,1270),outline="#72b899",width=4)
+    d.line((535,770,535,1270),"#72b899",4)
+    move=ease(p*1.7)
+    far=index in (1,2)
+    depth=340+move*380 if far else 700-move*298
+    points=[(168,1110),(depth,935),(540+move*238 if far else 525,1206)]
+    if index==4:
+        points=[(204+move*340,1200),(395,993),(540+move*240,908)]
+    for j,a in enumerate(points):
+        arrow(d,a,points[(j+1)%3],GOLD if j==0 else MINT)
+    for j,(x,y) in enumerate(points):
+        player(d,x,y,166,6*t+j,team,5+j,1)
+    u=p*3
+    a,b=points[int(u)%3],points[(int(u)+1)%3]
+    q=u%1
+    ball(d,a[0]+(b[0]-a[0])*q+32,a[1]+(b[1]-a[1])*q-17-48*sin(pi*q),19,6*t)
+    label(d,520,1318,"SIMULAÇÃO TÁTICA",34,GOLD)
+
+
+def frame(game: dict | None, template: dict, elapsed: float, duration: float,
+          *, news=None,index=0,previous=None, words=(), start=0., preview=True,standings=None,partial=False):
     im=stadium().copy()
     d=ImageDraw.Draw(im)
     accent=template["accent"]
@@ -230,15 +262,17 @@ def frame(game: dict, template: dict, elapsed: float, duration: float,
     scale=.6+.4*enter if motion=="zoom" else 1
     x=520+dx
     label(d,358,141,"RADAR DA BOLA",49,WHITE,380)
-    label(d,824,141,"SÉRIE A  /  "+game["date"][:4],30,MINT,288)
+    label(d,824,141,"NOTÍCIAS" if news else "SÉRIE A  /  "+game["date"][:4],30,MINT,288)
     d.ellipse((60,99,144,183),outline=MINT,width=4)
     d.ellipse((80,119,124,163),outline=MINT,width=3)
     d.line((102,141,102+42*cos(t*3),141+42*sin(t*3)),MINT,5)
     for i in range(6):
         pos=(t*240+i*233)%1340-200
         d.line((pos,488,pos+150,488),accent,6)
-    label(d,520,403,f"RODADA {game['round']:02d}",43)
-    if role=="classificação":
+    label(d,520,403,news["team"].upper() if news else f"RODADA {game['round']:02d}",43)
+    if news:
+        training(d,news,index,elapsed,duration)
+    elif role=="classificação":
         d.rounded_rectangle((x-451,561,x+451,1204),45,INK)
         label(d,x-383,635,"TOP 5  •  PARCIAL" if partial else "TOP 5",37,accent,420,"lm")
         for off,name in [(145,"J"),(250,"SG"),(357,"PTS")]:
@@ -260,7 +294,7 @@ def frame(game: dict, template: dict, elapsed: float, duration: float,
         label(d,520,1386,"PRÉVIA  /  "+template["id"].upper(),40,WHITE)
     else:
         caption(d,words,t)
-    label(d,520,1550," • ".join([game["date"],"OPENFOOTBALL"]),32,MINT)
+    label(d,520,1550,news["date"]+"  •  APURAÇÃO" if news else " • ".join([game["date"],"OPENFOOTBALL"]),32,MINT)
     d.line((92,1620,948,1620),"#25483d",8)
     d.line((92,1620,92+856*elapsed/duration,1620),accent,8)
     if elapsed<.22:

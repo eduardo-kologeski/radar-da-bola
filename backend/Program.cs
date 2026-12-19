@@ -53,7 +53,10 @@ app.MapGet("/api/v1/status", async (RadarDb db, IHttpClientFactory clients, Canc
     }
     catch (HttpRequestException) { worker = false; }
     catch (OperationCanceledException) when (!ct.IsCancellationRequested) { worker = false; }
-    return new { database = await database, worker };
+    var connected=await database;
+    var dailyLimit=AutomaticProduction.Limit(app.Configuration);
+    var activeSources=connected ? await db.Sources.CountAsync(s=>s.Enabled,ct) : 0;
+    return new { database=connected, worker, dailyLimit, activeSources };
 });
 app.MapSources();
 app.MapArticles();
@@ -77,7 +80,10 @@ app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<ProductionRu
     "production-recovery",r=>r.Sweep(CancellationToken.None),Cron.Minutely());
 var recurring=app.Services.GetRequiredService<IRecurringJobManager>();
 if(AutomaticProduction.Limit(app.Configuration)>0)
+{
     recurring.AddOrUpdate<AutomaticProduction>("rss-production",r=>r.Poll(CancellationToken.None),"*/15 * * * *");
+    recurring.Trigger("rss-production");
+}
 else recurring.RemoveIfExists("rss-production");
 app.Run();
 

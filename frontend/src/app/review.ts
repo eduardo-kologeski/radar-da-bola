@@ -45,7 +45,7 @@ interface Report {
     @for (report of reports(); track $index) {
       <article>
         <small>{{report.checkedAt | date:'dd/MM/yyyy HH:mm'}}</small>
-        <h3>{{report.confirmed ? 'Placar corroborado' : 'Produção bloqueada'}}</h3>
+        <h3>{{report.confirmed ? 'Notícia corroborada' : 'Produção bloqueada'}}</h3>
         <p>{{report.reason}}</p>
         @if (report.confirmed && report.fact; as game) {
           <b>{{game.home}} {{game.homeGoals}} × {{game.awayGoals}} {{game.away}}</b>

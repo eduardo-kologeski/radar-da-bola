@@ -37,7 +37,7 @@ public static class Films
     {
             var templates=request.Voice.Scenes.Select(s=>catalog.Single(t=>t.Id==s.Template)).ToArray();
             return new {
-                version=1,visualVersion=2,game=ClubNames.Display(review.Fact!),templates,source=review.Evidence,
+                version=1,visualVersion=2,game=review.Fact==null ? null : ClubNames.Display(review.Fact),review.Appointment,templates,source=review.Evidence,
                 previous=review.Previous.Select(t=>t with {Team=ClubNames.Display(t.Team)}),
                 references=review.Sources.Where(s=>s.Status=="corrobora").Select(s=>s.Url).OrderBy(u=>u),
                 voice=Narration.Payload(request.Voice),request.VoiceId,request.Track,request.Effects

@@ -17,6 +17,7 @@
   <p role="status">{{message()}}</p>
   @if(session()){
     <h1 class="sr-only">Estúdio de produção</h1>
+    <p class="automation">{{automatic()}}</p>
     <details class="health">
       <summary>{{ healthy() ? 'Serviços online' : 'Serviço indisponível' }}</summary>
       @for (row of rows(); track row[0]) {
