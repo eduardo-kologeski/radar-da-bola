@@ -26,8 +26,8 @@ public record CoachNews(string Team,string Coach,DateOnly Date)
     public string[] Script() => [
         $"O {Team} anunciou a contratação de {Coach} como técnico. Agora, se você estivesse no lugar dele, o que mudaria primeiro?",
         $"Eu começaria pela distância entre os setores. Repara como a posição de um jogador muda as opções de quem está com a bola.",
-        "Imagina o zagueiro recebendo perto da área. Se o meio de campo já correu lá pra frente, sobra o passe longo. E se a bola volta?",
-        "Agora olha a alternativa. Um volante se aproxima, o lateral abre e o zagueiro ganha duas saídas curtas. Esse triângulo ajuda a escapar da pressão.",
+        "Imagina o zagueiro recebendo perto da área. Se o meio de campo já correu lá pra frente, sobra o passe longo. E se a bola volta? Com os jogadores tão distantes, o adversário pode recolher a sobra antes de qualquer um chegar pra disputar.",
+        "Agora olha a alternativa. Um volante se aproxima, o lateral abre e o zagueiro ganha duas saídas curtas. Esse triângulo ajuda a escapar da pressão. Se o marcador fechar um lado, dá pra inverter o jogo pelo outro.",
         $"Tem um risco também. Se os dois laterais sobem juntos e o time perde a bola, quem protege o meio? Eu deixaria um volante por trás da jogada.",
         $"Essa é uma possibilidade tática. Vamos ver o que {Coach} vai escolher. E você, começaria ajustando a saída de bola ou a marcação do {Team}?"
     ];
