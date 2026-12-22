@@ -6,7 +6,7 @@ public record Citation(long ArticleId, string Url, DateTimeOffset? Published, st
 public record FormSummary(string Team, int Games, int Points, int Scored, int Conceded);
 public record Report(bool Confirmed, string Reason, string? Evidence, DateTimeOffset? Retrieved,
     DateTimeOffset CheckedAt, MatchScore? Fact, IReadOnlyList<Citation> Sources,
-    IReadOnlyList<FormSummary> Previous, string? Opinion, string Version="br-score.v2");
+    IReadOnlyList<FormSummary> Previous, string? Opinion, string Version="br-score.v2",CoachNews? Appointment=null);
 
 public static class Verification
 {
@@ -21,7 +21,7 @@ public static class Verification
     public static DateOnly Day(DateTimeOffset date) =>
         DateOnly.FromDateTime(date.ToOffset(TimeSpan.FromHours(-3)).Date);
 
-    private static string Publisher(string url)
+    internal static string Publisher(string url)
     {
         var parts = new Uri(url).IdnHost.Split('.');
         var count = parts.Length>=3 && (parts[^1]=="br" || parts[^2] is "co" or "com" or "org" or "net") ? 3 : 2;
@@ -79,7 +79,7 @@ public static class Verification
         return new("corrobora",claim,body);
     }
 
-    private static bool Copied(string first,string second)
+    internal static bool Copied(string first,string second)
     {
         if (first==second || first.Length==0 || second.Length==0) return true;
         static HashSet<string> Phrases(string text)

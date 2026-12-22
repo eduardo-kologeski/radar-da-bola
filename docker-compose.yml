@@ -23,6 +23,7 @@ services:
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?configure .env}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma3:1b}
+      RADAR_DAILY_LIMIT: ${RADAR_DAILY_LIMIT:-0}
       ADMIN_TOKEN: ${ADMIN_TOKEN:?configure .env}
     depends_on:
       db:

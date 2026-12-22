@@ -23,10 +23,17 @@ def validate(payload: dict) -> None:
     if not isinstance(payload,dict) or payload.get("version") != 1:
         raise ValueError("Contrato inválido")
     game = payload.get("game")
-    if not isinstance(game,dict) or any(not isinstance(game.get(key),str) or
+    news=payload.get("appointment")
+    if news is not None:
+        if game is not None or "voice" not in payload or not isinstance(news,dict) or any(
+                not isinstance(news.get(k),str) or not 1<=len(news[k])<=100 for k in ("coach","team","date")):
+            raise ValueError("Anúncio inválido")
+        if payload.get("source") not in payload.get("references",[]):
+            raise ValueError("Referência ausente")
+    elif not isinstance(game,dict) or any(not isinstance(game.get(key),str) or
             not 1<=len(game[key])<=100 for key in ("home","away","date")):
         raise ValueError("Partida inválida")
-    for key in ("round","homeGoals","awayGoals"):
+    for key in (() if news else ("round","homeGoals","awayGoals")):
         if type(game.get(key)) is not int or not 0<=game[key]<=38:
             raise ValueError("Dados esportivos inválidos")
     templates = payload.get("templates")
@@ -54,7 +61,7 @@ def validate(payload: dict) -> None:
         if not isinstance(voice,dict) or voice_jobs.identify(voice)!=payload.get("voiceId"):
             raise ValueError("Narração divergente")
         plan=voice["plan"]
-        if len(plan["scenes"])!=6 or len(payload.get("previous",[]))!=2:
+        if len(plan["scenes"])!=6 or len(payload.get("previous",[]))!=(0 if news else 2):
             raise ValueError("Plano incompleto")
         for scene,template in zip(plan["scenes"],templates):
             if (scene["template"],scene["role"],scene["version"])!=(
@@ -117,9 +124,9 @@ def render(folder: Path, payload: dict) -> None:
         def draw(t):
             i=max(index for index,scene in enumerate(scenes) if scene["start"]<=t)
             scene=scenes[i]
-            previous=payload["previous"][i-2] if i in (2,3) else None
+            previous=payload["previous"][i-2] if payload["previous"] and i in (2,3) else None
             return frame(payload["game"],payload["templates"][i],t-scene["start"],
-                         scene["end"]-scene["start"],previous=previous,
+                         scene["end"]-scene["start"],previous=previous,news=payload.get("appointment"),index=i,
                          start=scene["start"],words=scene["words"],preview=False)
         encode(folder,scenes[-1]["end"],draw,audio)
         audio.unlink()
@@ -158,7 +165,9 @@ def licensed(folder: Path, job: str) -> bool:
     try:
         data=json.loads((folder/"manifest.json").read_text())
         validate(data)
-        if identifier(data)!=job or not re.fullmatch(
+        if identifier(data)!=job:
+            return False
+        if not data.get("appointment") and not re.fullmatch(
                 r"https://raw\.githubusercontent\.com/openfootball/football\.json/master/20\d\d/br\.1\.json",
                 data["source"]):
             return False

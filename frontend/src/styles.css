@@ -1,6 +1,29 @@
 body{margin:0;background:#081411;color:#f5fff9;font:16px system-ui}
 main{max-width:670px;margin:auto;padding:5vw}
-header{display:flex;align-items:center;gap:12px;font-weight:950;font-style:italic;font-size:22px;margin-bottom:12vh}
+header,.brand{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:900;font-style:italic;font-size:clamp(16px,4vw,22px)}
+main{padding:max(18px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-left)) max(48px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-right));overflow-wrap:anywhere}
+.intro{margin:12vh auto 0;max-width:460px}
+.intro h1{margin-bottom:12px}
+.intro form{margin-top:32px}
+.sr-only{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+button.exit,.health{border:1px solid #295347;border-radius:14px;color:#8af6bd;background:#10251f;padding:0 14px}
+.health summary{line-height:46px;font-weight:650}
+.health section{padding:12px 0}
+.sections{display:grid;grid-template-columns:repeat(4,1fr);position:sticky;top:env(safe-area-inset-top);z-index:2;padding:10px 0;background:#081411;border-bottom:1px solid #285246}
+.sections a{display:grid;place-items:center;font-weight:700;color:#d9f3ea;text-decoration:none;min-height:46px;border-radius:10px;font-size:clamp(13px,3.8vw,16px)}
+.sections a:is(:hover,:focus,:active){background:#193b31;color:#53efa4}
+h2[id]{scroll-margin-top:calc(90px + env(safe-area-inset-top))}
+:focus-visible{outline:3px solid #ffdb57;outline-offset:3px}
+button,input,select,summary{min-height:44px;max-width:100%;box-sizing:border-box}
+label,form>*{min-width:0}
+audio,video,textarea{max-width:100%}
+@media(max-width:540px){
+  form>*{flex:1 1 100%}
+  form button{width:100%}
+  .intro{margin-top:8vh}
+  header .brand{gap:6px}
+  button.exit{padding:0 12px}
+}
 span{font-size:42px}span,strong,small{color:#53efa4}small{letter-spacing:.16em;font-weight:800}
 h1{font-size:clamp(32px,6vw,56px);letter-spacing:-.05em;margin:8px 0 36px}
 form,section{display:flex;gap:16px;justify-content:space-between;align-items:end;flex-wrap:wrap}

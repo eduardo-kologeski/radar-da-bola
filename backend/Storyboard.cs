@@ -8,7 +8,7 @@ public record Storyboard(int Version,string PromptVersion,string Model,Report Re
 
 public sealed class Planner(IEditorialModel model,string root)
 {
-    public const string Version="result.pt-BR.v1";
+    public const string Version="result.pt-BR.v2";
     public static readonly string[] Roles=["abertura","placar","retrospecto","retrospecto","análise","encerramento"];
 
     public static Template[] Catalog(string json)
@@ -37,21 +37,36 @@ public sealed class Planner(IEditorialModel model,string root)
 
     public static string[] Write(Report report,string angle)
     {
+        if(report.Confirmed && report.Appointment is {} news) return news.Script();
         if (!report.Confirmed || report.Fact is not { } m || report.Previous.Count!=2 ||
             report.Opinion is null || angle is not ("forma" or "placar"))
             throw new InvalidDataException("Apuração insuficiente");
-        var focus=report.Previous[m.HomeGoals>=m.AwayGoals ? 0 : 1];
-        string Form(FormSummary team) => team.Games==0
-            ? $"Para {team.Team}, não há jogos anteriores no recorte disponível. Ainda é cedo para falar em tendência com esses dados."
-            : $"No recorte anterior, {team.Team} fez {team.Points} de {3*team.Games} pontos em {team.Games} partidas. Marcou {team.Scored} e sofreu {team.Conceded}. O saldo nesse período foi de {team.Scored-team.Conceded}.";
+        var game=ClubNames.Display(m);
+        string Club(string name) => ClubNames.Article(name)+" "+name;
+        var home=Club(game.Home);
+        var away=Club(game.Away);
+        var attack=m.HomeGoals>=m.AwayGoals ? home : away;
+        var defense=m.HomeGoals>=m.AwayGoals ? away : home;
+        var total=m.HomeGoals+m.AwayGoals;
+        string Goals(int n) => n==1 ? "um gol" : n+" gols";
+        string Form(FormSummary team)
+        {
+            var club=Club(ClubNames.Display(team.Team));
+            if(team.Games==0) return $"E como vinha {club}? Ainda não temos partidas anteriores nesse campeonato para fazer essa comparação.";
+            var period=team.Games==1 ? "Na partida anterior" : $"Nos {team.Games} jogos anteriores";
+            var points=team.Points==1 ? "um ponto" : $"{team.Points} pontos";
+            return $"{period}, {club} somou {points} de {3*team.Games} possíveis. Marcou {Goals(team.Scored)} e sofreu {Goals(team.Conceded)}.";
+        }
+        var result=m.HomeGoals==m.AwayGoals ? $"{game.Home} e {game.Away} empataram em {m.HomeGoals} a {m.AwayGoals}."
+            : $"{char.ToUpperInvariant(attack[0])}{attack[1..]} venceu {defense} por {Math.Max(m.HomeGoals,m.AwayGoals)} a {Math.Min(m.HomeGoals,m.AwayGoals)}.";
         return [
-            angle=="forma" ? $"O que mudou para {focus.Team} nesta rodada? Vamos comparar o resultado com os jogos anteriores no Brasileirão."
-                : $"O que o placar entre {m.Home} e {m.Away} revela sobre as duas equipes? Vamos aos números do Brasileirão.",
-            $"Na rodada {m.Round}, em {m.Date.Day} de {m.Date.ToString("MMMM",System.Globalization.CultureInfo.GetCultureInfo("pt-BR"))} de {m.Date.Year}, o resultado final foi {m.Home}, {m.HomeGoals}, {m.Away}, {m.AwayGoals}. "+
-                (m.HomeGoals==m.AwayGoals ? "Cada equipe levou um ponto." : $"Três pontos para {focus.Team}."),
+            angle=="forma" ? $"Como vinham {home} e {away} antes desse confronto pelo Brasileirão? Vamos comparar o ataque e a defesa dos dois times."
+                : $"Quando {home} e {away} se enfrentam, onde pode aparecer espaço pra atacar? Olha essa opção pelo lado do campo.",
+            $"Vamos ao placar da rodada {m.Round} do Brasileirão. {result} "+
+                (total==0 ? "Ninguém conseguiu tirar o zero do placar." : total==1 ? "Um único gol decidiu a partida." : $"Foram {Goals(total)} na partida."),
             Form(report.Previous[0]), Form(report.Previous[1]),
-            $"Na nossa leitura, vale separar o resultado do desempenho. {report.Opinion} O placar sozinho não mostra quem criou as melhores chances.",
-            $"Na sua avaliação, o resultado reflete a fase de {focus.Team}? Conte qual lance mais pesou nessa partida e por quê."
+            $"Vamos simular uma saída para {attack}. Repara no ponta bem aberto. Se o lateral acompanha, abre um corredor por dentro. Aí o meia acelera e recebe a bola nas costas da marcação. O segredo é esperar o lateral sair antes de soltar o passe. Se a bola sai cedo, ele ainda consegue voltar.",
+            $"E se o lateral fechar por dentro? Aí sobra espaço pro ponta receber livre. Eu traria o volante pra cobertura. Enquanto o lateral volta pra pressionar o ponta, o volante ocupa o espaço que ficou livre no meio. Se você treinasse {defense}, como protegeria esse lado do campo?"
         ];
     }
 
@@ -73,14 +88,14 @@ public sealed class Planner(IEditorialModel model,string root)
     {
         if(!review.Confirmed) throw new InvalidDataException();
         var catalog=Catalog(await File.ReadAllTextAsync(Path.Combine(root,"catalog.json"),ct));
-        var writer=await model.Select("Roteirista esportivo. Escolha forma para comparar tendências ou placar para focar no resultado. Responda apenas com o JSON solicitado.",
+        var writer=review.Appointment!=null ? null : await model.Select("Roteirista esportivo. Escolha forma para comparar tendências ou placar para focar no resultado. Responda apenas com o JSON solicitado.",
             new {review.Fact,review.Previous},new Dictionary<string,string[]> {["angle"]=["forma","placar"]},ct);
-        var lines=Write(review,writer.Values["angle"]);
+        var lines=Write(review,writer?.Values["angle"] ?? "forma");
         var allowed=Roles.Select((role,i)=>(role,i)).ToDictionary(x=>$"s{x.i}",
             x=>catalog.Where(t=>t.Role==x.role).Select(t=>t.Id).ToArray());
         var director=await model.Select("Diretor de cenas. Escolha um identificador permitido para cada cena, conforme a narração. Retorne somente o objeto JSON solicitado.",
             new {lines,catalog=catalog.Select(t=>new {t.Id,t.Role,t.Name})},allowed,ct);
-        return new(1,Version,writer.Model,review,Direct(lines,catalog,director.Values));
+        return new(1,Version,director.Model,review,Direct(lines,catalog,director.Values));
     }
 
     public static async Task<IResult> Create(long id,RadarDb db,IFootballData provider,Planner planner,CancellationToken ct)

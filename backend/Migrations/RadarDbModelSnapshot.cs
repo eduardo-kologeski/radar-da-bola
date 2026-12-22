@@ -108,6 +108,9 @@ namespace backend.Migrations
                     b.Property<long>("ArticleId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("AutomaticMatch")
+                        .HasColumnType("text");
+
                     b.Property<DateTimeOffset>("Created")
                         .HasColumnType("timestamp with time zone");
 
@@ -151,6 +154,9 @@ namespace backend.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ArticleId")
+                        .IsUnique();
+
+                    b.HasIndex("AutomaticMatch")
                         .IsUnique();
 
                     b.HasIndex("Phase", "NextRun");

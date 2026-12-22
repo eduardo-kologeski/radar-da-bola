@@ -1,0 +1,19 @@
+# Opt-in only. The ordinary HTTP port remains on loopback.
+services:
+  api:
+    environment:
+      ASPNETCORE_URLS: "http://+:8080;https://+:8443"
+      ASPNETCORE_Kestrel__Certificates__Default__Path: /run/radar/lan.pfx
+      ASPNETCORE_Kestrel__Certificates__Default__Password: ${RADAR_CERT_PASSWORD:?configure o certificado local}
+    volumes:
+      - type: bind
+        source: ${RADAR_CERT_PATH:?informe o caminho do certificado PFX}
+        target: /run/radar/lan.pfx
+        read_only: true
+        bind:
+          create_host_path: false
+    ports:
+      - target: 8443
+        published: "5443"
+        host_ip: ${RADAR_LAN_IP:?configure o IPv4 privado do computador}
+        protocol: tcp

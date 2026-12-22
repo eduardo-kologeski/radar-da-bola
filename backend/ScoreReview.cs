@@ -16,8 +16,7 @@ public static class ScoreReview
         var now=DateTimeOffset.UtcNow;
         Report Block(string reason) => new(false,reason,null,null,now,null,
             [new(id,article.Url,article.Published,"não conclusiva",null)],[],null);
-        if (article.Published is not { } published || published>now ||
-            Verification.Day(published).Year is not (2025 or 2026))
+        if (article.Published is not { } published || published>now)
             return Block("Data ausente, futura ou fora da cobertura");
         var day = Verification.Day(published);
         var start = new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue),TimeSpan.FromHours(-3))
@@ -26,6 +25,19 @@ public static class ScoreReview
         var candidates = await active.Where(a=>a.Published>=start && a.Published<end && a.Id!=id)
             .OrderBy(a=>a.Id).Take(501).ToListAsync(ct);
         if (candidates.Count>500) return Block("Excesso de referências. Revisão manual necessária.");
+        if(CoachNews.Read(article) is {} news)
+        {
+            var support=candidates.Where(a=>a.Published<=now && CoachNews.Read(a) is {} other &&
+                other.Team==news.Team).ToList();
+            if(support.Any(a=>CoachNews.Read(a)!.Coach!=news.Coach)) return Block("Divergência sobre o técnico.");
+            var second=support.FirstOrDefault(a=>Verification.Publisher(a.Url)!=Verification.Publisher(article.Url)
+                && !Verification.Copied(article.Content!.ToLowerInvariant(),a.Content!.ToLowerInvariant()));
+            if(second==null) return Block("Falta confirmação independente do anúncio.");
+            Citation Cite(Article a)=>new(a.Id,a.Url,a.Published,"corrobora",news.Team+" • "+news.Coach);
+            return new(true,"Anúncio de técnico confirmado em duas fontes.",article.Url,null,now,null,
+                [Cite(article),Cite(second)],[],"O desenho tático é uma hipótese.","coach.v1",news);
+        }
+        if(day.Year is not (2025 or 2026)) return Block("Temporada sem cobertura de placares.");
         try
         {
             return Verification.Check(article,candidates,await provider.Season(day.Year,ct),now);

@@ -13,7 +13,7 @@ interface Snapshot {
   selector:'app-standings',
   imports:[FormsModule,DatePipe,TemplatePreview],
   template:`
-    <h2>Brasileirão • Série A</h2>
+    <h2 id="tabela">Brasileirão • Série A</h2>
     <form (ngSubmit)="load()">
       <label>Até o fim do dia<input type="date" min="2025-01-01" max="2026-12-31" required name="day" [(ngModel)]="day"></label>
       <label>Até a rodada<input type="number" required min="1" max="38" name="round" [(ngModel)]="round"></label>

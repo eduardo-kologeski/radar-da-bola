@@ -8,6 +8,10 @@ it('clears degraded status after unauthorized access', async () => {
     .mockResolvedValueOnce({status:401}));
   await app.check('test');
   expect(app.rows()[2][1]).toBe(false);
+  expect(app.healthy()).toBe(false);
+  app.logout();
+  expect(app.session()).toBe('');
+  expect(app.rows()).toEqual([]);
   await app.check('wrong');
   expect(app.rows()).toEqual([]);
   expect(app.message()).toBe('Chave inválida');

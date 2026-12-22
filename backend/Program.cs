@@ -28,6 +28,7 @@ builder.Services.AddHttpClient("feeds", client => {
 }).ConfigurePrimaryHttpMessageHandler(FeedPreview.Handler);
 builder.Services.AddEditorial();
 builder.Services.AddProduction(connection.ConnectionString);
+builder.Services.AddScoped<AutomaticProduction>();
 builder.Services.AddScoped(sp=>new Planner(sp.GetRequiredService<IEditorialModel>(),builder.Environment.ContentRootPath));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IFootballData,OpenFootball>();
@@ -52,7 +53,10 @@ app.MapGet("/api/v1/status", async (RadarDb db, IHttpClientFactory clients, Canc
     }
     catch (HttpRequestException) { worker = false; }
     catch (OperationCanceledException) when (!ct.IsCancellationRequested) { worker = false; }
-    return new { database = await database, worker };
+    var connected=await database;
+    var dailyLimit=AutomaticProduction.Limit(app.Configuration);
+    var activeSources=connected ? await db.Sources.CountAsync(s=>s.Enabled,ct) : 0;
+    return new { database=connected, worker, dailyLimit, activeSources };
 });
 app.MapSources();
 app.MapArticles();
@@ -74,6 +78,13 @@ await using (var scope = app.Services.CreateAsyncScope())
 }
 app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<ProductionRunner>(
     "production-recovery",r=>r.Sweep(CancellationToken.None),Cron.Minutely());
+var recurring=app.Services.GetRequiredService<IRecurringJobManager>();
+if(AutomaticProduction.Limit(app.Configuration)>0)
+{
+    recurring.AddOrUpdate<AutomaticProduction>("rss-production",r=>r.Poll(CancellationToken.None),"*/15 * * * *");
+    recurring.Trigger("rss-production");
+}
+else recurring.RemoveIfExists("rss-production");
 app.Run();
 
 public sealed class RadarDb(DbContextOptions<RadarDb> options) : DbContext(options)
@@ -86,6 +97,7 @@ public sealed class RadarDb(DbContextOptions<RadarDb> options) : DbContext(optio
     {
         var jobs = builder.Entity<Production>();
         jobs.HasIndex(j=>j.ArticleId).IsUnique();
+        jobs.HasIndex(j=>j.AutomaticMatch).IsUnique();
         jobs.HasIndex(j=>new {j.Phase,j.NextRun});
         jobs.HasOne<Article>().WithMany().HasForeignKey(j=>j.ArticleId).OnDelete(DeleteBehavior.Restrict);
         jobs.Property(j=>j.Updated).IsConcurrencyToken();

@@ -4,7 +4,7 @@ Produção local de vídeos verticais sobre futebol brasileiro. MVP em desenvolv
 
 ## Execução local
 
-Use Docker Desktop em modo Linux com Compose v2. Na raiz, copie .env.example para .env e preencha POSTGRES_PASSWORD e ADMIN_TOKEN com valores aleatórios distintos de pelo menos 32 caracteres. Não compartilhe o arquivo. Execute `docker compose up --build -d`. Abra http://127.0.0.1:5080 e informe ADMIN_TOKEN. O painel verifica API, PostgreSQL e ferramentas do worker. Apenas a porta local 5080 é publicada. Não há acesso móvel nesta etapa.
+Use Docker Desktop em modo Linux com Compose v2. Na raiz, copie .env.example para .env e preencha POSTGRES_PASSWORD e ADMIN_TOKEN com valores aleatórios distintos de pelo menos 32 caracteres. Não compartilhe o arquivo. Execute `docker compose up --build -d`. Abra http://127.0.0.1:5080 e informe ADMIN_TOKEN. O painel verifica API, PostgreSQL e ferramentas do worker. Por padrão, só a porta 5080 no próprio computador é publicada. O perfil móvel é opcional.
 
 Use `docker compose ps` e `docker compose logs --tail 50 api worker db` para diagnóstico. Verifique o Docker com `docker info`. A senha do banco é aplicada ao inicializar o volume. Parar com `docker compose down` preserva os dados.
 
@@ -14,7 +14,7 @@ Use `docker compose ps` e `docker compose logs --tail 50 api worker db` para dia
 - Node 24 em frontend com `npm ci`, `npm run build` e `npm test -- --watch=false`.
 - Python 3.11+ na raiz com `python -m unittest discover -s worker`. Com FFprobe no PATH, execute `python worker/media.py storage/demo.mp4` para conferir o perfil técnico. Código 1 indica divergência. A inspeção de metadados não avalia sincronismo ou qualidade editorial.
 
-O painel ainda não produz vídeos. Nenhum modelo, GPU ou serviço pago é necessário para esta etapa. Acompanhe o [roadmap](https://github.com/eduardo-kologeski/radar-da-bola/milestone/1).
+O painel permite acompanhar a fila e produzir vídeos após configurar os modelos locais. Os testes básicos não exigem esses modelos. Acompanhe o [roadmap](https://github.com/eduardo-kologeski/radar-da-bola/milestone/1).
 
 ## Dependências
 
@@ -22,7 +22,7 @@ Consulte as condições de [Angular](https://github.com/angular/angular/blob/mai
 
 ## Fontes e demonstração
 
-Depois de verificar os serviços, cadastre no painel o nome e a URL HTTPS da fonte autorizada. Fontes novas começam inativas. A API permite listar e cadastrar em /api/v1/sources e editar por PUT em /api/v1/sources/{id}. O índice único rejeita URLs normalizadas repetidas. A migração é aplicada na inicialização da API. Ativar uma fonte ainda não inicia coleta. O teste tests/sources_integration.py grava dados e deve rodar somente na base descartável da CI.
+Depois de verificar os serviços, cadastre no painel o nome e a URL HTTPS da fonte autorizada. Fontes novas começam inativas. A API permite listar e cadastrar em /api/v1/sources e editar por PUT em /api/v1/sources/{id}. O índice único rejeita URLs normalizadas repetidas. A migração é aplicada na inicialização da API. A coleta periódica depende do modo automático. O teste tests/sources_integration.py grava dados e deve rodar somente na base descartável da CI.
 
 Para gerar a retrospectiva local do Grêmio, consulte o [guia da demonstração](worker/examples/README.md).
 
@@ -136,3 +136,38 @@ O painel de Produção mostra os 100 trabalhos mais recentes e permite filtrar p
 Em "Ver etapas", a API apresenta a avaliação salva em `quality`. Cada critério vale 20 pontos e todos são obrigatórios para liberar a produção. A fila verifica referências corroborantes, consistência do placar e retrospecto, manifesto e créditos de áudio, perfil audiovisual e coincidências de 12 palavras consecutivas com as matérias corroborantes. Uma interrupção por falta de evidência antes da avaliação completa registra zero e o motivo. Produções anteriores à migração podem não ter nota.
 
 O worker confere o identificador do manifesto, a origem esportiva e, para vídeos narrados, os domínios e créditos antes de servir o MP4. A nota completa se aplica à fila, não às prévias ou exportações manuais. A comparação textual não detecta paráfrases. A nota não certifica direitos de terceiros nem substitui a revisão de voz, imagens e conteúdo pelo responsável editorial.
+
+### Vídeos com jogadores e leitura tática
+
+Os roteiros `result.pt-BR.v2` usam o nome corrente do clube na fala, nas legendas e nas ilustrações. A apuração continua a comparar os nomes originais do provedor. A alteração de `visualVersion` separa os novos renders das versões anteriores em cache. Para atualizar um roteiro antigo, gere novamente o plano e a voz.
+
+Os jogadores são desenhos articulados do próprio projeto. As cores e faixas são ilustrativas, sem reprodução de escudos, patrocinadores ou atletas identificáveis. A simulação explica uma possibilidade de ataque pelo lado e a cobertura do volante. Não há dados de rastreamento ou inferência da formação real dos times. A escolha do time que ataca serve à demonstração (vencedor ou mandante em empate). O campo usa as marcas de tempo da fala para iniciar os movimentos. Os testes de animação em `worker/test_action.py` exigem Pillow e font-roboto, presentes no ambiente de mídia.
+
+### Produção automática por RSS
+
+O padrão é manual. Em `.env`, configure `RADAR_DAILY_LIMIT=2`, por exemplo, e execute `docker compose up -d --build`. Valores entre 1 e 100 habilitam a consulta a cada 15 minutos. Zero ou valor inválido desativa novas consultas automáticas. A fila já criada segue normalmente.
+
+Ao iniciar a API com limite positivo, a coleta é agendada imediatamente e se repete a cada 15 minutos. O painel consulta a fila mesmo quando ainda não há produções. Não exige colar links ou manter o navegador aberto. Mantenha os serviços Docker, o Ollama e a conexão ativos. Sem fontes ativas cadastradas a fila fica vazia.
+
+A automação consulta feeds ativos e prioriza anúncios de contratação e títulos com placar explícito e menção à Série A. Considera publicações datadas dos últimos sete dias, até 100 matérias sem texto por fonte, oito leituras de páginas por fonte e 500 matérias com texto por ciclo. A coleta usa as mesmas restrições de rede do modo manual e orçamento de três minutos. Para placares, a verificação exige confirmação independente e dados de partida do OpenFootball antes de reservar uma vaga. Para contratações de técnicos, exige que título e abertura da matéria identifiquem o clube e o profissional em duas publicações distintas, sem republicação detectada. A cobertura é restrita às formas de anúncio e clubes reconhecidos em CoachNews.cs. O vídeo usa uma simulação tática ilustrativa, sem atribuir escalações, placares ou declarações ao técnico. Cada nova produção automática ocupa uma vaga no dia de Brasília, mesmo se falhar. A partida é deduplicada por data, mandante e visitante. Os anúncios de técnico são deduplicados por ano, clube e nome do técnico. Tentativas manuais não consomem cota automática. Nenhuma publicação externa é feita.
+
+Os feeds são cadastros locais. Para a apuração jornalística, o sistema compara textos e registra links como evidência. O roteiro usa fatos extraídos, sem reutilizar imagens, gravações ou texto integral de terceiros no vídeo. Validar autorizações de uso comercial antes da publicação. RSS disponível não equivale a uma licença para republicar a matéria.
+
+### Exportação para revisão
+
+Em Produções, abra Ver etapas de uma produção pronta e aprovada tecnicamente pelo roteiro atual. Escolha TikTok, Reels ou Shorts. A rota autenticada `GET /api/v1/productions/{id}/export/{platform}` aceita `tiktok`, `reels` e `shorts`. O ZIP contém o MP4, sugestão de publicação em texto e JSON, roteiro, referências corroborantes e créditos. A exportação consulta o worker novamente para conferir o manifesto antes de copiar a mídia. Não há envio para redes sociais.
+
+### Celular na rede local (#19)
+
+O perfil normal continua em http://127.0.0.1:5080. A vista móvel inclui navegação por seção, saída da sessão e um manifesto para uso futuro como PWA. Não há modo offline nem cache de notícias por service worker. Sair limpa o estado local do painel. A chave administrativa compartilhada continua válida no servidor.
+
+Para o teste em um aparelho físico, use uma rede privada e um certificado de servidor cujo endereço IP corresponda ao IPv4 privado do computador e cuja cadeia já seja confiável no telefone. Verifique a confiança antes de digitar a chave. Não prossiga diante de alertas de certificado. Não exponha a porta no roteador.
+
+1. Defina `RADAR_CERT_PATH` com o caminho absoluto do arquivo PFX protegido por senha, fora de pastas sincronizadas e repositórios. O arquivo é montado somente para leitura. Defina `RADAR_LAN_IP` com o endereço privado da interface e `RADAR_CERT_PASSWORD` com a senha no ambiente local da sessão. Não use endereço curinga.
+2. Execute `docker compose -f docker-compose.yml -f compose.mobile.yml up -d --build`. Confira em `docker compose ps` o IP da porta 5443. Restrinja o acesso ao aparelho no firewall.
+3. No aparelho, abra `https://<IPv4-privado>:5443`, entre e confira serviços, fila, notícias, tabela e fontes. Confira a rolagem, os controles do vídeo e o download. Toque em Sair. Registre apenas resultado, modelo do aparelho e navegador, sem dados de acesso.
+4. Para desligar o acesso móvel, execute `docker compose up -d --no-deps --force-recreate api` sem a sobreposição. Confirme que 5443 deixou de ser publicada.
+
+Teste de interface reproduzível em loopback com a sobreposição acima, IP 127.0.0.1, certificado temporário e Chromium local. Instale `npm install --prefix storage/mobile-tools --no-audit --no-fund playwright-core@1.66.1`. Configure NODE_PATH para o diretório node_modules dessa instalação, CHROMIUM_PATH para o executável, RADAR_TEST_PEM para a parte pública do certificado e ADMIN_TOKEN no ambiente de teste. Execute `node tests/mobile.cjs`. O teste fixa a chave pública da instância de teste, restringe pedidos à origem de loopback e verifica a sessão em larguras de 320, 390 e 430 pixels. O aceite em celular físico é uma etapa separada.
+
+Referências de configuração em [HTTPS no ASP.NET Core com Docker](https://learn.microsoft.com/en-us/aspnet/core/security/docker-https?view=aspnetcore-10.0) e [publicação de portas no Docker](https://docs.docker.com/engine/network/port-publishing/).

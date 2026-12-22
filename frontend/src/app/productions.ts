@@ -31,7 +31,7 @@ const labels:Record<string,string>={
   imports:[DatePipe],
   template:`
     <div class="heading">
-      <h2>Produção</h2>
+      <h2 id="producao">Produção</h2>
       <button class="secondary" (click)="refresh()" [disabled]="busy()">Atualizar</button>
     </div>
     @if(jobs().length){
@@ -79,6 +79,15 @@ const labels:Record<string,string>={
             @if(data.quality;as q){
               <h4>Qualidade técnica · {{q.score}}/100</h4>
               <p>{{q.approved ? 'Aguarda revisão editorial' : 'Produção bloqueada'}}</p>
+              @if(q.approved && job.phase==='Ready'){
+                <h4>Pacotes para revisão</h4>
+                <div class="actions">
+                  @for(platform of ['TikTok','Reels','Shorts'];track platform){
+                    <button type="button" class="secondary" [disabled]="busy()"
+                      (click)="download(job.id,platform.toLowerCase())">{{platform}} · ZIP</button>
+                  }
+                </div>
+              }
               @for(reason of q.reasons; track reason){<p>{{reason}}</p>}
             }
             @if(data.review;as r){
@@ -99,7 +108,7 @@ const labels:Record<string,string>={
         }
       </article>
     } @empty {
-      <p>{{jobs().length ? 'Nenhuma produção neste filtro.' : 'Abra uma notícia e selecione Produzir em segundo plano.'}}</p>
+      <p>{{jobs().length ? 'Nenhuma produção neste filtro.' : 'Nenhum vídeo na fila. No modo automático, notícias confirmadas entram aqui.'}}</p>
     }
   `,
   styles:[`
@@ -159,8 +168,10 @@ export class Productions implements OnDestroy {
     catch {this.message.set('Operação indisponível. Atualize a fila antes de tentar de novo.');again=true;}
     finally {
       this.busy.set(false);
-      if(!this.controller.signal.aborted && (again || this.jobs().some(j=>!['Ready','Failed','Rejected'].includes(j.phase))))
-        this.timer=setTimeout(()=>void this.refresh(),5000);
+      if(!this.controller.signal.aborted){
+        const running=again || this.jobs().some(j=>!['Ready','Failed','Rejected'].includes(j.phase));
+        this.timer=setTimeout(()=>void this.refresh(),running?5000:60000);
+      }
     }
   }
 
@@ -181,6 +192,18 @@ export class Productions implements OnDestroy {
   details(id:number){
     return this.run(async()=>{
       this.detail.set(this.detail()?.id===id?null:await (await this.request('productions/'+id)).json());
+    });
+  }
+  download(id:number,platform:string){
+    return this.run(async()=>{
+      const result=await this.request('productions/'+id+'/export/'+platform);
+      const blob=await result.blob();
+      if(this.controller.signal.aborted) return;
+      const link=document.createElement('a');
+      link.download='radar-'+id+'-'+platform+'.zip';
+      link.href=URL.createObjectURL(blob);
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),30000);
     });
   }
   open(id:string){

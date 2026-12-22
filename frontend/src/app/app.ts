@@ -7,6 +7,16 @@ export class App {
   rows = signal<[string, boolean][]>([]);
   message = signal('');
   busy = signal(false);
+  automatic=signal('');
+
+  healthy(){return this.rows().every(row=>row[1]);}
+  logout(){
+    this.session.set('');
+    this.automatic.set('');
+    this.rows.set([]);
+    this.message.set('');
+    history.replaceState(null,'',location.pathname);
+  }
 
   async check(key: string) {
     if (this.busy()) return;
@@ -21,6 +31,7 @@ export class App {
       if (!response.ok) throw new Error();
       const data = await response.json();
       this.session.set(key);
+      this.automatic.set(data.dailyLimit ? `Coleta automática a cada 15 min · ${data.activeSources} fontes ativas · até ${data.dailyLimit} vídeos por dia` : 'Modo manual');
       this.rows.set([['API',true],['PostgreSQL',data.database],['FFmpeg e FFprobe',data.worker]]);
       this.message.set('Consulta às ' + new Date().toLocaleTimeString('pt-BR'));
     } catch {
